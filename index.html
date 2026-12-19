@@ -211,6 +211,25 @@ body[data-skin] button.playing{color:var(--contrast);background:var(--accent)}
  .tools [data-sound]{min-width:7.5em}
 }
 @keyframes pulse{to{opacity:.35}}
+.profileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.profileGrid section{gap:15px}
+.identity{background:linear-gradient(135deg,var(--mint),var(--paper) 75%)}
+.portrait{width:62px;height:62px;display:grid;place-items:center;background:var(--accent);color:var(--contrast);font:32px serif;overflow:hidden;border-radius:50%}
+.portrait img{width:100%;height:100%;object-fit:cover}
+.personal{flex:1;min-width:0;overflow-wrap:anywhere}
+.identity summary{color:var(--jade);cursor:pointer;font-weight:600}
+.identity form{margin-top:16px}
+.metrics,.calendar{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.metrics div{font-size:13px;color:var(--muted)}
+.metrics b{display:block;font-size:26px;color:var(--ink)}
+.calendar{grid-template-columns:repeat(7,minmax(0,1fr))}
+.calendar .day{padding:0;min-height:36px;font-size:13px;border-radius:9px;background:color-mix(in srgb,var(--jade) calc(var(--fill)*.42),var(--paper))}
+.calendar .day:focus{outline:2px solid var(--jade)}
+.levelLine{display:grid;grid-template-columns:auto 1fr 95px;padding:11px;text-align:right;gap:12px}
+.levelLine progress{min-width:0;width:100%}
+.award{border:1px solid var(--line);padding:10px 15px;color:var(--muted);border-radius:30px}
+.earned{color:var(--jade);background:var(--mint)}
+@media(max-width:850px){.profileGrid{grid-template-columns:minmax(0,1fr);gap:14px}.levelLine{gap:6px;padding:9px}.identity input{min-width:0}}
 #swap{padding:24px}
 #swap p{color:var(--muted)}
 #swap button{width:100%}
@@ -403,7 +422,8 @@ async function activate(user){
   if(db.session)delete db.session.since;
   if(conflict)mergeProgress(data?.payload||{});
   else if(!dirty)Object.assign(db,progressOf(data?.payload||{}));
-  account={id:user.id,email:user.email||"JadeHSK",version,dirty,saved:JSON.stringify(progressOf(data?.payload||{}))};
+  const avatar=String(user.user_metadata?.avatar_url||"");
+  account={displayName:String(user.user_metadata?.full_name||"").slice(0,40),photo:/^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//i.test(avatar)?avatar:"",id:user.id,email:user.email||"JadeHSK",version,dirty,saved:JSON.stringify(progressOf(data?.payload||{}))};
   syncStatus(conflict?"Объединяем изменения":version?"Прогресс загружен":"Новый аккаунт · можно перенести гостевой прогресс");
   undo=null;selection=[];query="";starOnly=false;roundOrigin=null;go(view===4||!cached||authReturn?4:0)
  }catch{warn("Не удалось открыть аккаунт. Гостевые данные сохранены.")}
@@ -976,7 +996,7 @@ function pick(index){
  const s=db.session;if(s.answer!==null)return;
  stopSound();s.answer=index;save();render()
 }
-function backOne(){if(undo){const stars=db.stars;const preferences={stars,skin:db.skin,theme:db.theme,accent:db.accent,rate:db.rate,voice:db.voice,face:db.face,sets:db.sets};db=Object.assign(JSON.parse(undo),preferences);undo=null;go(6)}}
+function backOne(){if(undo){undoActivity();const stars=db.stars;const preferences={stars,skin:db.skin,theme:db.theme,accent:db.accent,rate:db.rate,voice:db.voice,face:db.face,sets:db.sets};db=Object.assign(JSON.parse(undo),preferences);undo=null;go(6)}}
 const starterExamples={
  "你":"你好！ · Привет!",
  "好":"我很好。 · У меня всё хорошо.",
@@ -1064,6 +1084,7 @@ function grade(ok){
   ok=s.answer===s.solution
  }
  undo=JSON.stringify(db);
+ markActivity(ok,s.phase>=3);
  s.answers++;
  if(ok){
   s.correct++;
@@ -1114,18 +1135,81 @@ function go(v){
  if(v===6)db.session.since=Date.now();
  view=v;stopSound();warn("");save();render();scrollTo(0,0)
 }
+const profileStorage=()=>key+".activity."+(account?.id||"guest");
+function profileData(){
+ try{return JSON.parse(localStorage.getItem(profileStorage()))||{days:{}}}catch{return {days:{}}}
+}
+function storeProfile(p){
+ try{localStorage.setItem(profileStorage(),JSON.stringify(p))}catch{warn("Не удалось сохранить статистику")}
+}
+function localDay(back=0){
+ const d=new Date();d.setDate(d.getDate()-back);
+ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")
+}
+let lastMark;
+function markActivity(ok,quiz){
+ const p=profileData(),date=localDay(),row=p.days[date]??=[0,0,0];
+ row[0]++;if(quiz){row[1]++;if(ok)row[2]++}
+ lastMark={date,quiz,ok};storeProfile(p)
+}
+function undoActivity(){
+ if(!lastMark)return;
+ const p=profileData(),{date,quiz,ok}=lastMark,r=p.days[date];
+ if(r){r[0]--;if(quiz){r[1]--;if(ok)r[2]--}if(!r[0])delete p.days[date];storeProfile(p)}
+ lastMark=null
+}
+function editProfile(form){
+ const p=profileData();
+ p.nick=form.elements.nick.value.trim().slice(0,24);
+ p.avatar=form.elements.avatar.value;
+ p.target=Number(form.elements.target.value);
+ storeProfile(p);render()
+}
+function profilePage(){
+ const p=profileData(),target=p.target||10,days=p.days,today=days[localDay()]?.[0]||0;
+ const nick=p.nick||account?.displayName||(account?"Ученик":"Гость");
+ const photo=account?.photo&&!p.avatar?account.photo:"";
+ const face=photo?'<img alt="" referrerpolicy="no-referrer" src="'+esc(photo).replaceAll('"',"&quot;")+'" onerror="this.replaceWith(document.createTextNode(\'玉\'))">':esc(p.avatar||"玉");
+ const byLevel=[1,2,3,4,5].map(n=>[...new Set(allLessons.filter(k=>k.startsWith(n+".")).flatMap(ids))]);
+ const known=Object.keys(db.known).filter(i=>db.known[i]).length;
+ let streak=0,off=today?0:1;
+ while(days[localDay(off+streak)]?.[0])streak++;
+ const rows=Object.values(days),answers=rows.reduce((a,r)=>a+r[1],0),correct=rows.reduce((a,r)=>a+r[2],0);
+ const activity=Array.from({length:42},(_,i)=>{
+  const date=localDay(41-i),n=days[date]?.[0]||0;
+  return '<button class="day" aria-label="'+date+' · ответов '+n+'" onclick="document.getElementById(\'dayInfo\').textContent=this.getAttribute(&quot;aria-label&quot;)" style="--fill:'+Math.min(100,n?25+75*n/target:0)+'%">'+Number(date.slice(-2))+'</button>'
+ }).join("");
+ const badges=[[known>=1,"初","Первое слово"],[known>=50,"学","50 слов"],[streak>=7,"日","7 дней подряд"]];
+ return `<div class="bar"><h1>Профиль</h1>${button("Настройки","go(4)","plain")}</div>
+ <div class="profileGrid"><section class="identity stack">
+ <div class="row"><span class="portrait">${face}</span><div class="personal"><small>${account?"JadeHSK · Аккаунт":"На этом устройстве"}</small><h2>${esc(nick)}</h2></div></div>
+ <details><summary>Изменить профиль</summary><form class="stack" onsubmit="event.preventDefault();editProfile(this)">
+ <label>Никнейм<input name="nick" maxlength="24" value="${esc(p.nick||"").replaceAll('"',"&quot;")}" placeholder="Как тебя называть?"></label>
+ <div class="row"><label>Аватар<select name="avatar">${["","玉","茶","月","龙","竹","山"].map(a=>'<option value="'+a+'" '+(a===p.avatar?'selected':'')+'>'+(a||(account?.photo?"Google":"Авто"))+'</option>').join("")}</select></label>
+ <label>Ответов в день<select name="target">${[5,10,15,20,30,50].map(n=>'<option '+(target===n?'selected':'')+'>'+n+'</option>').join("")}</select></label></div><button class="primary">Сохранить</button></form></details>
+ <div class="metrics"><div><b>${known}</b>Знаю</div><div><b>${Object.keys(db.stars).length}</b>Избранное</div><div><b>${answers?Math.round(correct*100/answers)+"%":"—"}</b>Точность</div></div>
+ <small>Точность по ответам в аудировании, тестах и тонах. Всего ответов в этих режимах — ${answers}.</small>
+ </section>
+ <section class="stack"><div class="bar"><h2>Сегодня</h2><b>${today} / ${target} ответов</b></div>${progress(Math.min(today,target),target)}
+ <div class="bar"><b>${today>=target?"Цель достигнута":"Осталось ответить · "+(target-today)}</b>${button(db.session?"Продолжить":"Выбрать урок",db.session?"go(6)":"go(0)","soft")}</div>
+ <h2>Дней подряд · ${streak}</h2><small>Карточки и задания с выбором ответа. История ведётся с первого ответа после обновления.</small></section>
+ <section class="stack"><h2>Слова по уровням</h2>${byLevel.map((a,i)=>'<button class="levelLine" onclick="go(0);changeLevel('+(i+1)+')"><b>HSK '+(i+1)+'</b>'+progress(count(a),a.length)+'<small>'+count(a)+' / '+a.length+' →</small></button>').join("")}</section>
+ <section class="stack"><h2>Активность за 6 недель</h2><div class="calendar">${Array.from({length:7},(_,i)=>'<small class="center">'+new Date(localDay(41-i)+"T12:00:00").toLocaleDateString("ru",{weekday:"short"})+'</small>').join("")}${activity}</div><small id="dayInfo" role="status">Выбери день, чтобы увидеть число ответов.</small></section></div>
+ <section class="stack"><h2>Достижения</h2><div class="row">${badges.map(([yes,ch,t])=>'<span class="award '+(yes?'earned':'')+'">'+ch+' · '+t+(yes?' ✓':'')+'</span>').join("")}</div>
+ <small>Никнейм, аватар, дневная цель и история активности хранятся в этом браузере. Управление аккаунтом доступно в настройках.</small></section>`
+}
 function settings(){
- return '<h1>Настройки</h1>'+accountUI()+'<section class="stack"><h2>Оформление</h2>'+skins()+colorOptions()+'<div class="row">'+["Системная","Светлая","Тёмная"].map((x,i)=>{const v=["auto","light","dark"][i];return button(x,"db.theme=\'"+v+"\';save();render()",db.theme===v?"active":"")}).join("")+'</div><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры там, где они есть</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цель HSK</h2><label>Уровень <select onchange="db.goal=Number(this.value);save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><small>JadeHSK by earlyhan</small><details><summary>О проекте и лицензии</summary><div id="credits"></div></details>'
+ return '<div class="bar"><h1>Настройки</h1>'+button("Мой профиль →","go(8)","soft")+'</div>'+accountUI()+'<section class="stack"><h2>Оформление</h2>'+skins()+colorOptions()+'<div class="row">'+["Системная","Светлая","Тёмная"].map((x,i)=>{const v=["auto","light","dark"][i];return button(x,"db.theme=\'"+v+"\';save();render()",db.theme===v?"active":"")}).join("")+'</div><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры там, где они есть</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цель HSK</h2><label>Уровень <select onchange="db.goal=Number(this.value);save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><small>JadeHSK by earlyhan</small><details><summary>О проекте и лицензии</summary><div id="credits"></div></details>'
 }
 function render(){
  document.body.classList.toggle("inStudy",view===6);
  document.body.dataset.skin=db.skin;
  document.body.classList.toggle("dark",db.theme==="dark"||db.theme==="auto"&&matchMedia("(prefers-color-scheme:dark)").matches);
  nav.style.display=view===6?"none":"flex";main.className=view===6?"study":"";
- nav.innerHTML='<strong><span>玉</span> JadeHSK</strong>'+names.map((n,i)=>button(icon(navIcons[i])+n,"starOnly=false;go("+i+")",view===i||i===0&&view===5?"active":"")).join("");
+ nav.innerHTML='<strong><span>玉</span> JadeHSK</strong>'+names.map((n,i)=>button(icon(navIcons[i])+n,"starOnly=false;go("+i+")",view===i||i===4&&view===8||i===0&&view===5?"active":"")).join("");
 
  main.innerHTML=[home,library,()=>'<h1>Словарь</h1><input id="query" placeholder="Иероглиф, перевод или пиньинь" oninput="query=this.value;limit=60;search()"><label class="lesson-options"><input type="checkbox" '+(starOnly?"checked":"")+' onchange="starOnly=this.checked;search()">Только избранное</label><section id="results"></section>',
- errorsPage,settings,setup,study,result][view]();
+ errorsPage,settings,setup,study,result,profilePage][view]();
  applyLook();
  if(playing)showPlaying(true);
  document.querySelectorAll(".favorite").forEach(b=>{b.title=b.textContent==="★"?"Убрать из избранного":"В избранное";b.setAttribute("aria-label",b.title)});
