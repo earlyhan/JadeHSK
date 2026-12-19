@@ -1,10 +1,10 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EkhanHSK · Китайский</title>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>JadeHSK by earlyhan · Китайский</title>
 <style>
 #boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#f7f8f5;color:#16584c;font:600 16px system-ui;z-index:100}
 #boot:before{content:"";width:32px;height:32px;border:3px solid #86bbad55;border-top-color:currentColor;border-radius:50%;animation:spin .85s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-color-scheme:dark){#boot{background:#111c1c;color:#9be0ca}}
-</style></head><body><div id="boot" role="status">Загружаем EkhanHSK…</div>
+</style></head><body><div id="boot" role="status">Загружаем JadeHSK…</div>
 <style>
 *{box-sizing:border-box}body{--bg:#f6f5ef;--paper:#fffefa;--ink:#192f2b;--muted:#5d716b;--jade:#086b59;--line:#81978b38;--mint:#e1f0e7;margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,Inter,Arial,sans-serif}
 body.dark{--bg:#101c1b;--paper:#192c29;--ink:#f6f4e8;--muted:#adbfbb;--jade:#87ddbf;--mint:#22483d;color-scheme:dark}
@@ -92,7 +92,7 @@ main.study{padding:30px 16px 60px}.study .card{display:flex}
 .banner{position:relative;overflow:hidden;border-radius:26px;padding:0;isolation:isolate;min-height:236px;display:grid;align-items:center}
 body[data-skin] .banner canvas{position:absolute;width:100%;height:100%;z-index:-1;filter:none}
 .intro{padding:32px 40px;max-width:505px}.intro h1{font-size:clamp(32px,4vw,48px);letter-spacing:-1.9px;margin:4px 0 20px}
-.tag{font-size:12px;color:var(--jade);letter-spacing:2.1px}
+.intro .tag{font-size:14px;color:var(--jade);letter-spacing:.2px}.byline{font-weight:500;color:var(--muted);font-size:12px}
 .lookup{gap:10px;background:var(--paper);border-radius:15px;padding:0 16px;box-shadow:0 5px 16px #10201708;border:1px solid var(--line);color:var(--muted);flex-wrap:nowrap}
 .lookup:focus-within{outline:2px solid var(--accent)}
 .lookup input{background:none;outline:none;border:0;padding:14px 0;color:var(--ink);width:100%;min-width:0}
@@ -398,7 +398,7 @@ function home(){
  const resume=current?button(icon("circle-play")+" Продолжить · "+esc(current.name)+" · "+(current.pos+1)+"/"+current.queue.length,"go(6)","resume"):
  recent.length?button(icon("history")+" Последний урок · "+chapter(recent[0]),"openLesson(['"+recent[0]+"'])","resume"):"";
  return `<section class="banner"><canvas width="2160" height="520" aria-hidden="true"></canvas>
- <div class="intro"><div class="tag">HSK STANDARD COURSE</div><h1>Выбери урок</h1>
+ <div class="intro"><div class="tag">JadeHSK <span class="byline">by earlyhan</span></div><h1>Выбери урок</h1>
  <label class="lookup">${icon("search")}<input type="search" id="lessonSearch" placeholder="Номер или название урока" aria-label="Поиск урока" oninput="lessonQuery=this.value;showLessons()"></label></div></section>
  ${resume}<div class="bar controls"><div id="filters" class="row"></div><div id="batch"></div></div><div id="tray"></div><div id="catalog"></div>`
 }
@@ -986,14 +986,14 @@ function go(v){
  view=v;stopSound();warn("");save();render();scrollTo(0,0)
 }
 function settings(){
- return '<h1>Настройки</h1><section class="stack"><h2>Оформление</h2>'+skins()+colorOptions()+'<div class="row">'+["Системная","Светлая","Тёмная"].map((x,i)=>{const v=["auto","light","dark"][i];return button(x,"db.theme=\'"+v+"\';save();render()",db.theme===v?"active":"")}).join("")+'</div><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры там, где они есть</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цель HSK</h2><label>Уровень <select onchange="db.goal=Number(this.value);save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><small>Прогресс хранится в этом браузере.</small><details><summary>О проекте и лицензии</summary><div id="credits"></div></details>'
+ return '<h1>Настройки</h1><section class="stack"><h2>Оформление</h2>'+skins()+colorOptions()+'<div class="row">'+["Системная","Светлая","Тёмная"].map((x,i)=>{const v=["auto","light","dark"][i];return button(x,"db.theme=\'"+v+"\';save();render()",db.theme===v?"active":"")}).join("")+'</div><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры там, где они есть</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цель HSK</h2><label>Уровень <select onchange="db.goal=Number(this.value);save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><small>JadeHSK by earlyhan · Прогресс хранится в этом браузере.</small><details><summary>О проекте и лицензии</summary><div id="credits"></div></details>'
 }
 function render(){
  document.body.classList.toggle("inStudy",view===6);
  document.body.dataset.skin=db.skin;
  document.body.classList.toggle("dark",db.theme==="dark"||db.theme==="auto"&&matchMedia("(prefers-color-scheme:dark)").matches);
  nav.style.display=view===6?"none":"flex";main.className=view===6?"study":"";
- nav.innerHTML='<strong><span>文</span> EkhanHSK</strong>'+names.map((n,i)=>button(icon(navIcons[i])+n,"starOnly=false;go("+i+")",view===i||i===0&&view===5?"active":"")).join("");
+ nav.innerHTML='<strong><span>玉</span> JadeHSK</strong>'+names.map((n,i)=>button(icon(navIcons[i])+n,"starOnly=false;go("+i+")",view===i||i===0&&view===5?"active":"")).join("");
 
  main.innerHTML=[home,library,()=>'<h1>Словарь</h1><input id="query" placeholder="Иероглиф, перевод или пиньинь" oninput="query=this.value;limit=60;search()"><label class="lesson-options"><input type="checkbox" '+(starOnly?"checked":"")+' onchange="starOnly=this.checked;search()">Только избранное</label><section id="results"></section>',
  errorsPage,settings,setup,study,result][view]();
