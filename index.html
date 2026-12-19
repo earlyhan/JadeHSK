@@ -297,7 +297,7 @@ function readPack(id,label,valid,use,fail){
 }
 
 // Only the public project URL and publishable key belong here.
-const cloudConfig={url:"https://rhjzauxyvmyhhhcvumsb.supabase.co",publishableKey:"sb_publishable_Pn2Uz25j4Oze-AJOuyWsng_0w0xLW8-",google:false};
+const cloudConfig={url:"https://rhjzauxyvmyhhhcvumsb.supabase.co",publishableKey:"sb_publishable_Pn2Uz25j4Oze-AJOuyWsng_0w0xLW8-",google:true};
 const defaults=JSON.stringify(db);
 let cloud=null,account=null,syncMessage="",saveTimer;
 const profileKey=id=>key+".profile."+id;
@@ -315,13 +315,13 @@ function progressOf(source){
 function accountUI(){
  if(!cloudConfig.url)return "";
  if(!cloud)return '<small>Подключаем вход… Можно заниматься без регистрации.</small>';
- if(!account)return '<section class="stack"><h2>Вход в JadeHSK</h2><small>Без входа прогресс остаётся в браузере. Для входа по почте открой ссылку на этом устройстве в том же браузере.</small>'+
+ if(!account)return '<section class="stack"><h2>Вход в JadeHSK</h2><small>Без входа прогресс остаётся в браузере. После входа Supabase хранит адрес почты, изученные слова, избранное и счётчики ошибок. На устройстве остаётся копия профиля даже после выхода. Для входа по почте открой ссылку на этом устройстве в том же браузере.</small>'+
  (cloudConfig.google?button("Войти через Google","login()","soft"):"")+
  '<form class="row" onsubmit="event.preventDefault();login(this.elements.email.value.trim())"><input name="email" type="email" autocomplete="email" placeholder="Электронная почта" aria-label="Электронная почта" required><button class="primary">Получить ссылку</button></form></section>';
  return '<section class="stack"><h2>Аккаунт</h2><b style="overflow-wrap:anywhere">'+esc(account.email)+'</b><small>Между устройствами сохраняются изученные слова, избранное и количество ошибок. Раунды и наборы остаются на устройстве.</small><small id="syncState" role="status">'+esc(syncMessage)+'</small><div class="row">'+button("Перенести гостевой прогресс","importGuest()","soft")+button("Выйти из аккаунта","logout()","plain")+'</div></section>'
 }
 async function login(email){
- const redirect=location.origin+location.pathname;
+ const redirect="https://earlyhan.github.io/JadeHSK/";
  try{
   const {error}=email?await cloud.auth.signInWithOtp({email,options:{emailRedirectTo:redirect}}):
    await cloud.auth.signInWithOAuth({provider:"google",options:{redirectTo:redirect}});
@@ -405,15 +405,16 @@ async function activate(user){
   else if(!dirty)Object.assign(db,progressOf(data?.payload||{}));
   account={id:user.id,email:user.email||"JadeHSK",version,dirty,saved:JSON.stringify(progressOf(data?.payload||{}))};
   syncStatus(conflict?"Объединяем изменения":version?"Прогресс загружен":"Новый аккаунт · можно перенести гостевой прогресс");
-  undo=null;selection=[];query="";starOnly=false;go(4)
+  undo=null;selection=[];query="";starOnly=false;roundOrigin=null;go(view===4||!cached||authReturn?4:0)
  }catch{warn("Не удалось открыть аккаунт. Гостевые данные сохранены.")}
 }
+const authReturn=new URLSearchParams(location.search).has("code");
 function connectCloud(){
  const script=document.createElement("script");
  script.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.1/dist/umd/supabase.js";
  script.crossOrigin="anonymous";
  script.integrity="sha384-8XssUxtqPx0hPSfYMU/HY5Heb2jR2yhWxwJGP67o6UoJUfeQNiEVxgQ63sSq6w/k";
- script.onerror=()=>warn("Вход недоступен. Можно заниматься без регистрации.");
+ script.onerror=()=>{cloudConfig.url="";if(view===4)render();warn("Вход недоступен. Можно заниматься без регистрации.")};
  script.onload=()=>{
   cloud=window.supabase.createClient(cloudConfig.url,cloudConfig.publishableKey,{auth:{flowType:"pkce",storageKey:"jadehsk-auth"}});
   cloud.auth.onAuthStateChange((event,session)=>{
@@ -1114,7 +1115,7 @@ function go(v){
  view=v;stopSound();warn("");save();render();scrollTo(0,0)
 }
 function settings(){
- return '<h1>Настройки</h1>'+accountUI()+'<section class="stack"><h2>Оформление</h2>'+skins()+colorOptions()+'<div class="row">'+["Системная","Светлая","Тёмная"].map((x,i)=>{const v=["auto","light","dark"][i];return button(x,"db.theme=\'"+v+"\';save();render()",db.theme===v?"active":"")}).join("")+'</div><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры там, где они есть</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цель HSK</h2><label>Уровень <select onchange="db.goal=Number(this.value);save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><small>JadeHSK by earlyhan · Прогресс хранится в этом браузере.</small><details><summary>О проекте и лицензии</summary><div id="credits"></div></details>'
+ return '<h1>Настройки</h1>'+accountUI()+'<section class="stack"><h2>Оформление</h2>'+skins()+colorOptions()+'<div class="row">'+["Системная","Светлая","Тёмная"].map((x,i)=>{const v=["auto","light","dark"][i];return button(x,"db.theme=\'"+v+"\';save();render()",db.theme===v?"active":"")}).join("")+'</div><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры там, где они есть</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цель HSK</h2><label>Уровень <select onchange="db.goal=Number(this.value);save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><small>JadeHSK by earlyhan</small><details><summary>О проекте и лицензии</summary><div id="credits"></div></details>'
 }
 function render(){
  document.body.classList.toggle("inStudy",view===6);
