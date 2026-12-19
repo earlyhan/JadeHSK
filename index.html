@@ -173,7 +173,7 @@ body[data-skin] nav{background:var(--paper);backdrop-filter:none;-webkit-backdro
 body[data-skin] .banner canvas{inset:0 0 auto auto;height:100%;width:100%;min-width:100%}
 @media(max-width:880px){body[data-skin] .banner canvas{width:max(100%,810px)}}
 @media(max-width:620px){body[data-skin] .banner canvas{width:max(100%,660px);right:-37px;min-width:calc(100% + 37px)}}
-main.study{width:100%;max-width:720px;margin-inline:auto;padding-inline:16px;min-width:0}
+main.study{width:100%;max-width:920px;margin-inline:auto;padding-inline:16px;min-width:0}
 .study>*{min-width:0;overflow-wrap:anywhere}
 .study .answers,.study .card{width:100%;max-width:100%;margin-inline:0}
 .answers{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -190,7 +190,26 @@ main.study{width:100%;max-width:720px;margin-inline:auto;padding-inline:16px;min
 #msg button{background:transparent;color:inherit;border:none;font-size:22px;padding:4px;min-width:40px;min-height:40px}
 @media(max-width:880px){body:not(.inStudy) #msg:not(:empty){bottom:calc(84px + env(safe-area-inset-bottom))}}
 body[data-skin] button.playing{color:var(--contrast);background:var(--accent)}
-.playing svg{animation:pulse .65s infinite alternate}
+.playing svg{animation:pulse .32s infinite alternate}
+.tools [data-sound]{min-width:7.8em;transition:box-shadow .18s}
+.tools [data-sound].playing{box-shadow:0 0 0 4px var(--mint)}
+.tools .played{animation:echoRing .65s ease-out}
+@keyframes echoRing{from{box-shadow:0 0 0 2px var(--jade)}to{box-shadow:0 0 0 7px transparent}}
+.study .example{display:block;max-width:100%;line-height:1.5;font-size:16px;white-space:normal}
+@media(min-width:960px){
+ #board:has(#sheet){width:610px;padding:26px}
+ #board #sheet{width:min(100%,46vh,410px)}
+}
+@media(max-width:620px){
+ main.study{padding-block:16px calc(20px + env(safe-area-inset-bottom));gap:12px;min-height:96svh}
+ .study .card{flex:auto;min-height:clamp(210px,36svh,340px);padding:16px;gap:10px}
+ .study .example{font-size:14px}
+ .study .card>*{max-width:100%}
+ .study .center.stack{flex:auto;justify-content:center;gap:24px}
+ .study .center.stack + .answers{flex:auto;align-content:stretch}
+ .study .center.stack + .answers:not(:last-child){flex:none}
+ .tools [data-sound]{min-width:7.5em}
+}
 @keyframes pulse{to{opacity:.35}}
 #swap{padding:24px}
 #swap p{color:var(--muted)}
@@ -339,7 +358,9 @@ function colorOptions(){
  '<div class="demo bar"><span>'+icon("book-open")+' Урок</span><progress value="6" max="10"></progress><strong>Продолжить</strong></div>'
 }
 systemDark.addEventListener("change",applyLook);
+let lessonFrom=0;
 function openLesson(keys){
+ lessonFrom=view===1?1:0;
  selection=[...keys];combine=false;basket=[];omitKnown=false;mixFirst=false;
  go(5)
 }
@@ -399,7 +420,7 @@ const training=[
 function setup(){
  const a=deck(),pool=filteredDeck(),single=selection.length===1,k=selection[0];
  const heading=single?'<small>'+title(k)+'</small><h1 lang="zh-Hans">'+chapter(k)+'</h1><p class="sub">'+translation(k)+'</p>':'<h1>'+group(selection)+'</h1><p class="sub">'+selection.map(x=>title(x)+" · "+chapter(x)).join(" / ")+'</p>';
- return '<div class="bar">'+button(icon("arrow-left")+" К урокам","go(0)","plain")+'<div class="row">'+button("Изменить","combine=true;basket=[...selection];go(0)")+button(icon("bookmark")+" Сохранить набор","storeSet()","soft")+'</div></div>'+
+ return '<div class="bar">'+button(icon("arrow-left")+(lessonFrom?" К наборам":" К урокам"),"go("+lessonFrom+")","plain")+'<div class="row">'+button("Изменить","combine=true;basket=[...selection];go(0)")+button(icon("bookmark")+" Сохранить набор","storeSet()","soft")+'</div></div>'+
  '<div>'+heading+'</div><section class="stack"><div class="bar"><b>Знаю '+count(a)+' из '+a.length+'</b><label>Первой стороной '+select("face",faces)+'</label></div>'+progress(count(a),a.length)+
  '<div class="row lesson-options"><label><input type="checkbox" '+(omitKnown?'checked':'')+' onchange="omitKnown=this.checked;render()">Пропустить знакомые</label><label><input type="checkbox" '+(mixFirst?'checked':'')+' onchange="mixFirst=this.checked">Перемешать</label></div>'+
  (pool.length?primary(icon("circle-play")+" Закрепить после урока · "+wordCount(pool.length),"launch(0)")+'<small>Карточки → сложные слова → аудирование → тест → итоги</small>':"<b>Все слова знакомы. Сними фильтр для повторения.</b>")+'</section>'+
@@ -416,8 +437,8 @@ function launch(mode){
  }else start(mode,a)
  }catch(error){modeError(error)}
 }
-function remember(){
- db.selection=[...selection];
+function remember(startingRound=false){
+ if(!db.session||startingRound)db.selection=[...selection];
  db.recent=[...new Set([...selection,...db.recent])].slice(0,6);
  save()
 }
@@ -491,15 +512,22 @@ function storeSet(){
 function star(i){if(db.stars[i])delete db.stars[i];else db.stars[i]=true;save();if(view===2)search();else render()}
 const board=document.getElementById('board');
 let writer,practice,revision=0,player=null,lastSound=-1;
+let slowSound=false;
 let soundId=0,soundTimer,playing=false,utterance=null;
 function showPlaying(on){
  playing=on;
  document.querySelectorAll("[data-sound]").forEach(b=>{
-  const active=on&&Number(b.dataset.sound)===lastSound;
+  const slow=b.hasAttribute("data-slow");
+  const active=on&&Number(b.dataset.sound)===lastSound&&slow===slowSound;
+  b.classList.remove("played");
   b.classList.toggle("playing",active);
   b.setAttribute("aria-pressed",String(active));
   if(b.classList.contains("pronunciation"))b.setAttribute("aria-label",active?"Играет":"Послушать слово");
-  else {b.setAttribute("aria-label",active?"Играет":"Слушать");b.innerHTML=icon("volume-2")+(active?" Играет":" Слушать")}
+  else {
+   const label=active?"Играет":slow?"Медленно":"Слушать";
+   b.setAttribute("aria-label",active&&slow?"Играет медленно":label);
+   b.innerHTML=(slow?"":icon("volume-2"))+label
+  }
  })
 }
 function stopSound(){
@@ -537,12 +565,15 @@ function updateVoices(){
 window.speechSynthesis?.addEventListener("voiceschanged",updateVoices);
 function say(i,slow=false){
  stopSound();warn("");
- lastSound=i;
+ lastSound=i;slowSound=slow;
  const token=soundId,valid=()=>token===soundId;
  const rate=slow?.74:Number(db.rate);
  const finish=message=>{
   if(!valid())return;
+  const completed=!message&&document.querySelector(".tools .playing");
   stopSound();
+  // Brief visual feedback even when a syllable lasts less than half a second.
+  if(completed)completed.classList.add("played");
   // Don't auto-retry on every re-render of the same question.
   lastSound=i;
   if(message)warn(message)
@@ -734,15 +765,36 @@ function modeError(error){
  console.error(error);
  warn("Не удалось открыть тренировку. Выбери другой урок или попробуй ещё раз.")
 }
+// Keep navigation outside the persisted progress schema.
+let roundOrigin=null;
+function leaveStudy(){
+ const s=db.session,keys=db.selection||[];
+ // After reload infer the source from the existing session fields.
+ const target=roundOrigin?.view??(s.name==="Словарь"?2:s.name==="Сложные слова"?3:
+  keys.length&&keys.every(k=>lessonNames[k])&&group(keys)===s.name?5:0);
+ if(target===5){
+  selection=[...keys];
+  lessonFrom=roundOrigin?.lessonFrom??0;
+  omitKnown=roundOrigin?.omitKnown??false;
+  mixFirst=roundOrigin?.mixFirst??false
+ }else if(target===2&&roundOrigin){
+  query=roundOrigin.query;starOnly=roundOrigin.starOnly;limit=roundOrigin.limit
+ }else if(target===3&&roundOrigin)errorHistory=roundOrigin.errorHistory;
+ go(target)
+}
 function start(mode,a=deck(),name=group(selection)){
  try{
   if(mode===5)a=a.filter(i=>variants(i).length);
   if(!a.length)return warn(mode===5?"В этом наборе нет слов с обозначенным тоном.":"В наборе нет слов для тренировки.");
-  if(!db.session)return beginRound(mode,a,name);
+  if(!db.session||(!db.session.answers&&!db.session.pos&&db.session.answer==null))
+   return beginRound(mode,a,name);
   // Native confirm() can be silently suppressed in embedded browsers.
   const current=db.session;
-  const same=current.mode===mode&&a.length===current.all.length&&name===current.name;
+  const pool=new Set(current.all);
+  const same=current.mode===mode&&a.length===pool.size&&a.every(i=>pool.has(i))&&name===current.name;
   swap.querySelector("p").textContent=current.name+" · "+modes[current.mode]+" · "+(current.pos+1)+" / "+current.queue.length;
+  swap.querySelector("small").textContent="Сбросятся позиция в раунде и его счёт"+
+   (current.answer!=null?". Последний выбор ещё не засчитан":"")+". Изученные слова и история ошибок сохранятся.";
   const resume=swap.querySelector("#keep");
   resume.hidden=!same;
   resume.onclick=()=>{swap.close();go(6)};
@@ -751,15 +803,20 @@ function start(mode,a=deck(),name=group(selection)){
  }catch(error){modeError(error)}
 }
 function beginRound(mode,a,name){
- const previous=db.session,oldUndo=undo,oldView=view;
+ const previous=db.session,oldUndo=undo,oldView=view,oldOrigin=roundOrigin;
+ if(view!==7)roundOrigin={view,lessonFrom,omitKnown,mixFirst,query,starOnly,limit,errorHistory};
  try{
-  if(view===5)remember();
+  if(view===5)remember(true);
   db.session={mode,name,all:a,queue:[...a],phase:mode||1,pos:0,hits:{},round:1,wrong:[],bad:[],answers:0,correct:0,face:db.face};
   undo=null;prepare();go(6)
  }catch(error){
-  db.session=previous;undo=oldUndo;view=oldView;save();
+  roundOrigin=oldOrigin;db.session=previous;undo=oldUndo;view=oldView;save();
   try{render()}finally{modeError(error)}
  }
+}
+function translationKey(text){
+ const lower=text.normalize("NFKC").toLowerCase().trim();
+ return lower.replace(/\([^()]*\)/g," ").replace(/\s+/g," ").trim()||lower
 }
 function prepare(){
  stopSound();
@@ -771,9 +828,13 @@ function prepare(){
   if(s.phase!==5){
    const pool=shuffle(s.all.filter(j=>j!==i));
    other=[];
+   const used=new Set([translationKey(correct)]);
    for(const j of [...pool,...shuffle(words.map((_,j)=>j))]){
     const option=words[j][2];
-    if(words[j][0]!==words[i][0]&&option!==correct&&!other.includes(option)){other.push(option);s.options[option]=j}
+    const key=translationKey(option);
+    if(words[j][0]!==words[i][0]&&!used.has(key)){
+     used.add(key);other.push(option);s.options[option]=j
+    }
     if(other.length===3)break
    }
   }
@@ -787,19 +848,28 @@ function pick(index){
  stopSound();s.answer=index;save();render()
 }
 function backOne(){if(undo){const stars=db.stars;const preferences={stars,skin:db.skin,theme:db.theme,accent:db.accent,rate:db.rate,voice:db.voice,face:db.face,sets:db.sets};db=Object.assign(JSON.parse(undo),preferences);undo=null;go(6)}}
+const starterExamples={
+ "你":"你好！ · Привет!",
+ "好":"我很好。 · У меня всё хорошо.",
+ "您":"您好！ · Здравствуйте!",
+ "你们":"你们好！ · Всем привет!",
+ "对不起":"对不起，我迟到了。 · Извини, я опоздал.",
+ "没关系":"没关系。 · Ничего страшного."
+};
 function study(){
  const s=db.session,i=s.queue[s.pos],[h,p,r]=words[i].map(esc),quiz=s.phase>=3;
  const front=listen(s)?"Что ты слышишь?":quiz?h:[h,r,h,"",p][s.face];
  const tools=speaker(i)+
-  (listen(s)?button("Медленно","say("+i+",true)"):"")+
+  (listen(s)?'<button data-sound="'+i+'" data-slow onclick="say('+i+',true)">Медленно</button>' :"")+
   (!quiz || s.answer!==null?button("Письмо","openWriting(["+i+"])"):"")+
   button(db.stars[i]?"★":"☆","star("+i+")","favorite")+
  (quiz&&undo?button("↶ Отменить","backOne()","soft"):"");
- let html='<div class="bar">'+button("← Выйти","go(0)","plain")+'<b>'+modes[s.phase]+(s.phase===2?" · Раунд "+s.round:"")+'</b><small>'+(s.pos+1)+' / '+s.queue.length+'</small></div>'+progress(s.pos,s.queue.length)+'<div class="bar"><small>'+esc(s.name)+'</small>'+(!quiz?button("Перемешать","mix()","plain"):"")+'</div>';
+ let html='<div class="bar">'+button("← Выйти","leaveStudy()","plain")+'<b>'+modes[s.phase]+(s.phase===2?" · Раунд "+s.round:"")+'</b><small>'+(s.pos+1)+' / '+s.queue.length+'</small></div>'+progress(s.pos,s.queue.length)+'<div class="bar"><small>'+esc(s.name)+'</small>'+(!quiz?button("Перемешать","mix()","plain"):"")+'</div>';
  html+=stage(s);
  if(s.phase===2)html+='<small>Вспомни дважды подряд · '+(s.hits[i]||0)+' из 2</small>';
  if(!quiz){
-  const back='<span class="han">'+h+'</span><span class="pinyin">'+tones(i)+'</span>'+(s.face===2?"":r)+(db.examples&&examples[h]?'<small>'+examples[h]+'</small>':"");
+  const example=examples[h]||starterExamples[h];
+  const back='<span class="han">'+h+'</span><span class="pinyin">'+tones(i)+'</span>'+(s.face===2?"":r)+(db.examples&&example?'<small class="example">Пример · '+esc(example)+'</small>':"");
   html+='<button id="flash" class="card '+(s.reveal?"flip":"")+'" onclick="reveal()">'+(s.reveal?back:'<span class="'+(front===h?"han":"")+'">'+front+'</span><small>'+(s.hint?p:"Нажми, чтобы перевернуть")+'</small>')+'</button><div class="row tools">'+tools+(s.reveal||s.face===4?"":button(s.hint?"Скрыть":"Пиньинь","hint()","plain"))+'</div><div class="answers">'+button("← Ещё учу","grade(false)","bad")+primary("Знаю →","grade(true)")+'</div>'+
    (undo?button("↶ Вернуть карточку","backOne()","undo"):"")+
    '<small class="keyHelp">Пробел — перевернуть　 ← Ещё учу　 → Знаю</small>'
@@ -956,7 +1026,7 @@ document.onkeydown=e=>{
  if(view!==6||e.repeat)return;
  const s=db.session,k=e.key.toLowerCase(),i=s.queue[s.pos];
  if(e.metaKey||e.ctrlKey){if(k==="z"){e.preventDefault();backOne()}return}
- if(k==="escape"){go(0);return}
+ if(k==="escape"){leaveStudy();return}
  
  
  if(s.phase<3){
