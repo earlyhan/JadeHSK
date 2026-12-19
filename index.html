@@ -331,13 +331,75 @@ function progressOf(source){
  }
  return out
 }
+// Daily counts belong to one browser. Replace its snapshot instead of adding it twice.
+function cleanDays(raw){
+ const days={};
+ for(const [date,row] of Object.entries(raw||{})){
+  if(/^\d{4}-\d\d-\d\d$/.test(date)&&Array.isArray(row)&&row.length===3&&
+   row.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000)&&row[0]>=row[1]&&row[1]>=row[2])days[date]=row
+ }
+ return days
+}
+function preferencesOf(p={}){
+ return {nick:typeof p.nick==="string"?p.nick.slice(0,24):"",
+  avatar:["玉","茶","月","龙","竹","山"].includes(p.avatar)?p.avatar:"",
+  target:[5,10,15,20,30,50].includes(p.target)?p.target:10,
+  edited:Number.isSafeInteger(p.edited)?p.edited:0}
+}
+function readActivity(raw){
+ const devices={};
+ for(const [id,days] of Object.entries(raw?.devices||{})){
+  if(/^[a-f0-9-]{36}$/.test(id))devices[id]=cleanDays(days)
+ }
+ return {...preferencesOf(raw||{}),devices}
+}
+function receiveActivity(a,raw){
+ const remote=readActivity(raw),local=localActivity();
+ a.devices=remote.devices;
+ if(remote.edited>(local.edited||0)||(!local.target&&remote.target&&raw)){
+  storeProfile({...local,...preferencesOf(remote)})
+ }
+}
+function snapshotOf(a){
+ const p=localActivity();
+ const devices={...a.devices,[a.device]:cleanDays(p.days)};
+ return {...progressOf(db),profile:{...preferencesOf(p),devices}}
+}
+function profileData(){
+ const p=localActivity();
+ if(account)for(const [id,days] of Object.entries(account.devices)){
+  if(id===account.device)continue;
+  for(const [date,row] of Object.entries(days)){
+   const total=p.days[date]??=[0,0,0];
+   row.forEach((n,i)=>total[i]+=n)
+  }
+ }
+ return p
+}
+async function refreshProfile(){
+ const a=account;
+ if(!a||a.busy)return;
+ if(a.dirty)return upload(a);
+ const before=a.version;
+ try{
+  const {data,error}=await cloud.from("jade_progress").select("revision,payload").eq("user_id",a.id).maybeSingle();
+  if(error)throw error;
+  if(a!==account||a.version!==before||a.dirty||view!==8||document.querySelector(".identity details[open]"))return;
+  if(data&&data.revision>before){
+   receiveActivity(a,data.payload.profile);
+   Object.assign(db,progressOf(data.payload));
+   a.version=data.revision;a.saved=JSON.stringify(snapshotOf(a));cacheProfile(a)
+  }
+  syncStatus("Профиль обновлён");render()
+ }catch{if(a===account)syncStatus("Не удалось обновить профиль. Проверь сеть.")}
+}
 function accountUI(){
  if(!cloudConfig.url)return "";
  if(!cloud)return '<small>Подключаем вход… Можно заниматься без регистрации.</small>';
- if(!account)return '<section class="stack"><h2>Вход в JadeHSK</h2><small>Без входа прогресс остаётся в браузере. После входа Supabase хранит адрес почты, изученные слова, избранное и счётчики ошибок. На устройстве остаётся копия профиля даже после выхода. Для входа по почте открой ссылку на этом устройстве в том же браузере.</small>'+
+ if(!account)return '<section class="stack"><h2>Вход в JadeHSK</h2><small>Без входа прогресс остаётся в браузере. После входа Supabase хранит адрес почты, изученные слова, избранное, счётчики ошибок, никнейм, выбор аватара, цель и активность. На устройстве остаётся копия профиля даже после выхода. Для входа по почте открой ссылку на этом устройстве в том же браузере.</small>'+
  (cloudConfig.google?button("Войти через Google","login()","soft"):"")+
  '<form class="row" onsubmit="event.preventDefault();login(this.elements.email.value.trim())"><input name="email" type="email" autocomplete="email" placeholder="Электронная почта" aria-label="Электронная почта" required><button class="primary">Получить ссылку</button></form></section>';
- return '<section class="stack"><h2>Аккаунт</h2><b style="overflow-wrap:anywhere">'+esc(account.email)+'</b><small>Между устройствами сохраняются изученные слова, избранное и количество ошибок. Раунды и наборы остаются на устройстве.</small><small id="syncState" role="status">'+esc(syncMessage)+'</small><div class="row">'+button("Перенести гостевой прогресс","importGuest()","soft")+button("Выйти из аккаунта","logout()","plain")+'</div></section>'
+ return '<section class="stack"><h2>Аккаунт</h2><b style="overflow-wrap:anywhere">'+esc(account.email)+'</b><small>Между устройствами сохраняются изученные слова, избранное, количество ошибок, профиль и календарь. Раунды и наборы остаются на устройстве.</small><small id="syncState" role="status">'+esc(syncMessage)+'</small><div class="row">'+button("Перенести гостевой прогресс","importGuest()","soft")+button("Выйти из аккаунта","logout()","plain")+'</div></section>'
 }
 async function login(email){
  const redirect="https://earlyhan.github.io/JadeHSK/";
@@ -358,25 +420,32 @@ function cacheProfile(a){
 }
 function saveProfile(){
  const a=account;
- if(JSON.stringify(progressOf(db))!==a.saved||a.busy)a.dirty=true;
+ if(JSON.stringify(snapshotOf(a))!==a.saved||a.busy)a.dirty=true;
  cacheProfile(a);
  if(!a.dirty)return;
  syncStatus("Изменения на устройстве · ожидают синхронизации");
  clearTimeout(saveTimer);saveTimer=setTimeout(()=>upload(a),500)
 }
-async function upload(a){
+async function upload(a,retry=true){
  if(!a||account!==a||!a.dirty||a.busy)return;
  a.busy=true;
- const payload=progressOf(db),snapshot=JSON.stringify(payload);
+ const payload=snapshotOf(a),snapshot=JSON.stringify(payload);
  try{
   const table=cloud.from("jade_progress");
   const op=a.version?table.update({payload,revision:a.version+1}).eq("user_id",a.id).eq("revision",a.version):
     table.insert({user_id:a.id,payload});
   const {data,error}=await op.select("revision").single();
   if(account!==a)return;
+  if(error&&retry&&["PGRST116","23505"].includes(error.code)){
+   const fresh=await cloud.from("jade_progress").select("revision,payload").eq("user_id",a.id).single();
+   if(account!==a||!fresh.data)throw error;
+   receiveActivity(a,fresh.data.payload.profile);
+   mergeProgress(fresh.data.payload);a.version=fresh.data.revision;
+   cacheProfile(a);setTimeout(()=>upload(a,false),50);return
+  }
   if(error)throw error;
   a.version=data.revision;a.saved=snapshot;
-  a.dirty=snapshot!==JSON.stringify(progressOf(db));
+  a.dirty=snapshot!==JSON.stringify(snapshotOf(a));
   cacheProfile(a);
   if(a.dirty)setTimeout(()=>upload(a),50);
   else syncStatus("Прогресс синхронизирован")
@@ -391,7 +460,18 @@ function mergeProgress(source){
  for(const [id,n] of Object.entries(copy.errors))db.errors[id]=Math.max(db.errors[id]||0,n)
 }
 function importGuest(){
- if(!account||!confirm("Добавить изученные слова, избранное и ошибки из этого браузера в аккаунт? Гостевая копия останется."))return;
+ if(!account||!confirm("Добавить изученные слова, избранное, ошибки и календарь гостя? Если профиль ещё не настроен, перенесутся также никнейм, цель и аватар. Гостевая копия останется."))return;
+ const guest=JSON.parse(localStorage.getItem(key+".activity.guest")||'{"days":{}}');
+ const p=localActivity();
+ if(!p.edited&&!p.nick&&guest.target)Object.assign(p,preferencesOf(guest),{edited:Date.now()});
+ for(const [date,row] of Object.entries(cleanDays(guest.days))){
+  const prev=(p.imported??={})[date]||[0,0,0];
+  if(row[0]<=prev[0])continue;
+  const day=p.days[date]??=[0,0,0];
+  row.forEach((n,i)=>day[i]+=Math.max(0,n-prev[i]));
+  p.imported[date]=row
+ }
+ storeProfile(p);
  mergeProgress(JSON.parse(localStorage.getItem(key)||"{}"));save();render()
 }
 async function logout(){
@@ -423,9 +503,21 @@ async function activate(user){
   if(conflict)mergeProgress(data?.payload||{});
   else if(!dirty)Object.assign(db,progressOf(data?.payload||{}));
   const avatar=String(user.user_metadata?.avatar_url||"");
-  account={displayName:String(user.user_metadata?.full_name||"").slice(0,40),photo:/^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//i.test(avatar)?avatar:"",id:user.id,email:user.email||"JadeHSK",version,dirty,saved:JSON.stringify(progressOf(data?.payload||{}))};
+  const deviceKey=profileKey(user.id)+".device";
+  const device=localStorage.getItem(deviceKey)||crypto.randomUUID();
+  localStorage.setItem(deviceKey,device);
+  account={device,devices:{},displayName:String(user.user_metadata?.full_name||"").slice(0,40),photo:/^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//i.test(avatar)?avatar:"",id:user.id,email:user.email||"JadeHSK",version,dirty,saved:JSON.stringify(progressOf(data?.payload||{}))};
+  const remote=data?.payload?.profile;
+  receiveActivity(account,remote);
+  const existing=localActivity();
+  const snapshot=snapshotOf(account);
+  if(remote){
+   const cloudProfile=readActivity(remote);
+   if(JSON.stringify(cloudProfile.devices[device]||{})!==JSON.stringify(existing.days)||snapshot.profile.edited>cloudProfile.edited)account.dirty=true
+  }else if(existing.nick||existing.avatar||existing.target||Object.keys(existing.days).length)account.dirty=true;
+  account.saved=JSON.stringify(snapshot);
   syncStatus(conflict?"Объединяем изменения":version?"Прогресс загружен":"Новый аккаунт · можно перенести гостевой прогресс");
-  undo=null;selection=[];query="";starOnly=false;roundOrigin=null;go(view===4||!cached||authReturn?4:0)
+  undo=null;selection=[];query="";starOnly=false;roundOrigin=null;go(view===4?4:view===8||!cached||authReturn?8:0)
  }catch{warn("Не удалось открыть аккаунт. Гостевые данные сохранены.")}
 }
 const authReturn=new URLSearchParams(location.search).has("code");
@@ -463,8 +555,9 @@ const deck=()=>[...new Set(selection.flatMap(ids))];
 function title(k){let [l,n]=k.split(".");return "HSK "+l+(l<4?"":n<=(l==4?10:18)?"上":"下")+" · Урок "+n}
 const count=a=>a.filter(i=>db.known[i]).length;
 const progress=(a,b)=>'<progress value="'+a+'" max="'+(b||1)+'"></progress>';
-const names=["Главная","Наборы","Словарь","Ошибки","Настройки"];
-const navIcons=["house","layers","book-open","list-restart","settings"];
+const names=["Главная","Наборы","Словарь","Ошибки","Профиль"];
+symbols.profile='<svg class="lucide" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3.2"/><path d="M5 19a7.5 7.5 0 0 1 14 0"/></svg>';
+const navIcons=["house","layers","book-open","list-restart","profile"];
 const icon=name=>symbols[name];
 const allLessons=Object.keys(lessonNames);
 const palettes={"Нефрит":"#117965","Лазурь":"#176eac","Индиго":"#5057c8","Сирень":"#8752bb","Сакура":"#bf4776","Киноварь":"#c24e37","Янтарь":"#b57012","Графит":"#455469"};
@@ -1133,10 +1226,11 @@ function go(v){
   delete db.session.since
  }
  if(v===6)db.session.since=Date.now();
- view=v;stopSound();warn("");save();render();scrollTo(0,0)
+ view=v;stopSound();warn("");save();render();scrollTo(0,0);
+ if(v===8&&account&&!account.dirty)refreshProfile()
 }
 const profileStorage=()=>key+".activity."+(account?.id||"guest");
-function profileData(){
+function localActivity(){
  try{return JSON.parse(localStorage.getItem(profileStorage()))||{days:{}}}catch{return {days:{}}}
 }
 function storeProfile(p){
@@ -1148,22 +1242,23 @@ function localDay(back=0){
 }
 let lastMark;
 function markActivity(ok,quiz){
- const p=profileData(),date=localDay(),row=p.days[date]??=[0,0,0];
+ const p=localActivity(),date=localDay(),row=p.days[date]??=[0,0,0];
  row[0]++;if(quiz){row[1]++;if(ok)row[2]++}
  lastMark={date,quiz,ok};storeProfile(p)
 }
 function undoActivity(){
  if(!lastMark)return;
- const p=profileData(),{date,quiz,ok}=lastMark,r=p.days[date];
+ const p=localActivity(),{date,quiz,ok}=lastMark,r=p.days[date];
  if(r){r[0]--;if(quiz){r[1]--;if(ok)r[2]--}if(!r[0])delete p.days[date];storeProfile(p)}
  lastMark=null
 }
 function editProfile(form){
- const p=profileData();
+ const p=localActivity();
+ p.edited=Date.now();
  p.nick=form.elements.nick.value.trim().slice(0,24);
  p.avatar=form.elements.avatar.value;
  p.target=Number(form.elements.target.value);
- storeProfile(p);render()
+ storeProfile(p);save();render()
 }
 function profilePage(){
  const p=profileData(),target=p.target||10,days=p.days,today=days[localDay()]?.[0]||0;
@@ -1180,7 +1275,8 @@ function profilePage(){
   return '<button class="day" aria-label="'+date+' · ответов '+n+'" onclick="document.getElementById(\'dayInfo\').textContent=this.getAttribute(&quot;aria-label&quot;)" style="--fill:'+Math.min(100,n?25+75*n/target:0)+'%">'+Number(date.slice(-2))+'</button>'
  }).join("");
  const badges=[[known>=1,"初","Первое слово"],[known>=50,"学","50 слов"],[streak>=7,"日","7 дней подряд"]];
- return `<div class="bar"><h1>Профиль</h1>${button("Настройки","go(4)","plain")}</div>
+ return `<div class="bar"><h1>Профиль</h1>${button(icon("settings")+" Настройки","go(4)","soft")}</div>
+ ${account?'<div class="bar"><small id="syncState" role="status">'+esc(syncMessage)+'</small>'+button("Обновить","refreshProfile()","plain")+'</div>':'<div class="bar"><small>Гостевой профиль · на этом устройстве</small>'+button("Войти","go(4)","soft")+'</div>'}
  <div class="profileGrid"><section class="identity stack">
  <div class="row"><span class="portrait">${face}</span><div class="personal"><small>${account?"JadeHSK · Аккаунт":"На этом устройстве"}</small><h2>${esc(nick)}</h2></div></div>
  <details><summary>Изменить профиль</summary><form class="stack" onsubmit="event.preventDefault();editProfile(this)">
@@ -1196,17 +1292,17 @@ function profilePage(){
  <section class="stack"><h2>Слова по уровням</h2>${byLevel.map((a,i)=>'<button class="levelLine" onclick="go(0);changeLevel('+(i+1)+')"><b>HSK '+(i+1)+'</b>'+progress(count(a),a.length)+'<small>'+count(a)+' / '+a.length+' →</small></button>').join("")}</section>
  <section class="stack"><h2>Активность за 6 недель</h2><div class="calendar">${Array.from({length:7},(_,i)=>'<small class="center">'+new Date(localDay(41-i)+"T12:00:00").toLocaleDateString("ru",{weekday:"short"})+'</small>').join("")}${activity}</div><small id="dayInfo" role="status">Выбери день, чтобы увидеть число ответов.</small></section></div>
  <section class="stack"><h2>Достижения</h2><div class="row">${badges.map(([yes,ch,t])=>'<span class="award '+(yes?'earned':'')+'">'+ch+' · '+t+(yes?' ✓':'')+'</span>').join("")}</div>
- <small>Никнейм, аватар, дневная цель и история активности хранятся в этом браузере. Управление аккаунтом доступно в настройках.</small></section>`
+ <small>${account?"Никнейм, выбор аватара, цель и календарь синхронизируются. Чтобы увидеть изменения с другого устройства, нажми «Обновить».":"Войди через настройки, чтобы сохранять профиль в облаке."}</small></section>`
 }
 function settings(){
- return '<div class="bar"><h1>Настройки</h1>'+button("Мой профиль →","go(8)","soft")+'</div>'+accountUI()+'<section class="stack"><h2>Оформление</h2>'+skins()+colorOptions()+'<div class="row">'+["Системная","Светлая","Тёмная"].map((x,i)=>{const v=["auto","light","dark"][i];return button(x,"db.theme=\'"+v+"\';save();render()",db.theme===v?"active":"")}).join("")+'</div><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры там, где они есть</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цель HSK</h2><label>Уровень <select onchange="db.goal=Number(this.value);save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><small>JadeHSK by earlyhan</small><details><summary>О проекте и лицензии</summary><div id="credits"></div></details>'
+ return '<div class="bar"><h1>Настройки</h1>'+button("← Профиль","go(8)","plain")+'</div>'+accountUI()+'<section class="stack"><h2>Оформление</h2>'+skins()+colorOptions()+'<div class="row">'+["Системная","Светлая","Тёмная"].map((x,i)=>{const v=["auto","light","dark"][i];return button(x,"db.theme=\'"+v+"\';save();render()",db.theme===v?"active":"")}).join("")+'</div><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры там, где они есть</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цель HSK</h2><label>Уровень <select onchange="db.goal=Number(this.value);save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><small>JadeHSK by earlyhan</small><details><summary>О проекте и лицензии</summary><div id="credits"></div></details>'
 }
 function render(){
  document.body.classList.toggle("inStudy",view===6);
  document.body.dataset.skin=db.skin;
  document.body.classList.toggle("dark",db.theme==="dark"||db.theme==="auto"&&matchMedia("(prefers-color-scheme:dark)").matches);
  nav.style.display=view===6?"none":"flex";main.className=view===6?"study":"";
- nav.innerHTML='<strong><span>玉</span> JadeHSK</strong>'+names.map((n,i)=>button(icon(navIcons[i])+n,"starOnly=false;go("+i+")",view===i||i===4&&view===8||i===0&&view===5?"active":"")).join("");
+ nav.innerHTML='<strong><span>玉</span> JadeHSK</strong>'+names.map((n,i)=>button(icon(navIcons[i])+n,"starOnly=false;go("+(i===4?8:i)+")",view===i||i===4&&view===8||i===0&&view===5?"active":"")).join("");
 
  main.innerHTML=[home,library,()=>'<h1>Словарь</h1><input id="query" placeholder="Иероглиф, перевод или пиньинь" oninput="query=this.value;limit=60;search()"><label class="lesson-options"><input type="checkbox" '+(starOnly?"checked":"")+' onchange="starOnly=this.checked;search()">Только избранное</label><section id="results"></section>',
  errorsPage,settings,setup,study,result,profilePage][view]();
