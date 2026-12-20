@@ -230,6 +230,11 @@ body[data-skin] button.playing{color:var(--contrast);background:var(--accent)}
 .award{border:1px solid var(--line);padding:10px 15px;color:var(--muted);border-radius:30px}
 .earned{color:var(--jade);background:var(--mint)}
 @media(max-width:850px){.profileGrid{grid-template-columns:minmax(0,1fr);gap:14px}.levelLine{gap:6px;padding:9px}.identity input{min-width:0}}
+#dictLevels{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;max-width:620px}
+#dictLevels button{border-radius:24px;min-height:42px;padding:8px 0;white-space:nowrap}
+#results .word .hskTag{display:inline-block;font-size:11px;line-height:1.6;font-weight:650;color:var(--jade);background:var(--mint);padding:0 6px;border-radius:8px;white-space:nowrap;margin-right:6px}
+@media(max-width:620px){#dictLevels{gap:4px}#dictLevels button{font-size:clamp(11px,3.15vw,14px)}}
+@media(max-width:355px){#dictLevels{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #swap{padding:24px}
 #swap p{color:var(--muted)}
 #swap button{width:100%}
@@ -648,7 +653,7 @@ function library(){
  return '<div class="bar"><h1>Мои наборы</h1>'+primary(icon("plus")+" Собрать набор","combine=true;basket=[];go(0)")+'</div>'+
  (db.sets.length?'<div class="grid">'+db.sets.map((set,i)=>button('<b>'+esc(set.name)+'</b><small>'+group(set.keys)+'</small>',"openLesson(db.sets["+i+"].keys)","tile")).join("")+'</div>':'<section>Выбери уроки на главной и сохрани их в один набор.</section>')+
  (db.recent.length?'<h2>Недавно открытые</h2><div class="grid">'+db.recent.map(k=>lessonCard(k)).join("")+'</div>':"")+
- button(icon("star")+" Избранное · "+Object.keys(db.stars).length,"starOnly=true;query='';go(2)","soft")
+ button(icon("star")+" Избранное · "+Object.keys(db.stars).length,"starOnly=true;dictLevel=0;limit=60;query='';go(2)","soft")
 }
 const training=[
  ["layers","Карточки","Знаю или ещё учу"],
@@ -960,11 +965,27 @@ let lastPairs=[];function match(pairPool){lastPairs=pairPool;
  }
 }
 function wordList(a){
- return a.map(i=>{const [h,p,r]=words[i];return '<div class="word"><div><b>'+esc(h)+'</b>　'+esc(p)+'<small>'+esc(r)+((view===3||view===7)?wrongAnswer(i):"")+(db.errors[i]?" · Ошибок за всё время — "+db.errors[i]:"")+'</small></div>'+button("Писать","openWriting(["+i+"])","plain")+speaker(i,true)+button(db.stars[i]?"★":"☆","star("+i+")","plain")+'</div>'}).join("")
+ return a.map(i=>{const [h,p,r]=words[i];return '<div class="word"><div><b>'+esc(h)+'</b>　'+esc(p)+'<small>'+(view===2&&!dictLevel?'<span class="hskTag">HSK '+words[i][3]+'</span>':"")+esc(r)+((view===3||view===7)?wrongAnswer(i):"")+(db.errors[i]?" · Ошибок за всё время — "+db.errors[i]:"")+'</small></div>'+button("Писать","openWriting(["+i+"])","plain")+speaker(i,true)+button(db.stars[i]?"★":"☆","star("+i+")","plain")+'</div>'}).join("")
 }
 const mistakes=()=>Object.keys(db.errors).map(Number).filter(i=>!db.known[i]).sort((a,b)=>db.errors[b]-db.errors[a]);
 const norm=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+let dictLevel=0;
+function dictionaryFilters(){
+ return '<div id="dictLevels" role="group" aria-label="Уровень HSK">'+[0,1,2,3,4,5].map(n=>
+  '<button aria-pressed="'+(dictLevel===n)+'" class="'+(dictLevel===n?"primary":"")+'" onclick="filterLevel('+n+')">'+(n?"HSK "+n:"Все")+'</button>'
+ ).join("")+'</div>'
+}
+function filterLevel(n){
+ dictLevel=n;limit=60;
+ document.querySelectorAll("#dictLevels button").forEach((b,i)=>{
+  b.classList.toggle("primary",i===n);
+  b.setAttribute("aria-pressed",String(i===n))
+ });
+ search()
+}
 function emptyDictionary(){
+ if(dictLevel&&starOnly&&!query&&Object.keys(db.stars).length)
+  return '<div class="center"><p role="status">В HSK '+dictLevel+' пока нет избранных слов.</p>'+button("Все избранные","filterLevel(0)","soft")+'</div>';
  const noStars=starOnly&&!Object.keys(db.stars).length;
  const title=noStars?"Пока нет избранных слов":starOnly?"В избранном ничего не найдено":"Ничего не найдено";
  const hint=noStars?"Отмечай слова звёздочкой, и они появятся здесь.":"Попробуй другой иероглиф, перевод или пиньинь.";
@@ -979,12 +1000,13 @@ function resetDictionary(showAll){
  const field=document.querySelector("#query");
  query=field.value="";
  limit=60;
- search();
+ if(showAll)filterLevel(0);else search();
  if(!showAll)field.focus()
 }
 function search(){
- const a=words.map((_,i)=>i).filter(i=>(!starOnly||db.stars[i])&&norm(words[i].join(" ")).includes(norm(query)));
- document.querySelector("#results").innerHTML='<div class="bar">Найдено · '+a.length+(a.length?button("Карточки","start(1,filtered,\'Словарь\')","soft"):"")+'</div>'+(a.length?wordList(a.slice(0,limit)):emptyDictionary())+(a.length>limit?button("Показать ещё","limit+=60;search()"):"");filtered=a
+ const term=norm(query.trim());
+ const a=words.map((_,i)=>i).filter(i=>(!dictLevel||words[i][3]===dictLevel)&&(!starOnly||db.stars[i])&&(!term||norm(words[i].slice(0,3).join(" ")).includes(term)));
+ document.querySelector("#results").innerHTML='<div class="bar"><span role="status">Найдено · '+a.length+'</span>'+(a.length?button("Карточки","start(1,filtered,\'Словарь\')","soft"):"")+'</div>'+(a.length?wordList(a.slice(0,limit)):emptyDictionary())+(a.length>limit?button("Показать ещё","limit+=60;search()"):"");filtered=a
 }
 let filtered=[],limit=60;
 function select(prop,values){return '<select onchange="db.'+prop+'=this.selectedIndex;save()">'+values.map((x,i)=>'<option '+(i===db[prop]?"selected":"")+'>'+x+'</option>').join("")+'</select>'}
@@ -1020,7 +1042,7 @@ function leaveStudy(){
   omitKnown=roundOrigin?.omitKnown??false;
   mixFirst=roundOrigin?.mixFirst??false
  }else if(target===2&&roundOrigin){
-  query=roundOrigin.query;starOnly=roundOrigin.starOnly;limit=roundOrigin.limit
+  dictLevel=roundOrigin.dictLevel;query=roundOrigin.query;starOnly=roundOrigin.starOnly;limit=roundOrigin.limit
  }else if(target===3&&roundOrigin)errorHistory=roundOrigin.errorHistory;
  go(target)
 }
@@ -1046,7 +1068,7 @@ function start(mode,a=deck(),name=group(selection)){
 }
 function beginRound(mode,a,name){
  const previous=db.session,oldUndo=undo,oldView=view,oldOrigin=roundOrigin;
- if(view!==7)roundOrigin={view,lessonFrom,omitKnown,mixFirst,query,starOnly,limit,errorHistory};
+ if(view!==7)roundOrigin={view,lessonFrom,omitKnown,mixFirst,dictLevel,query,starOnly,limit,errorHistory};
  try{
   if(view===5)remember(true);
   db.session={mode,name,all:a,queue:[...a],phase:mode||1,pos:0,hits:{},round:1,wrong:[],bad:[],answers:0,correct:0,face:db.face};
@@ -1304,7 +1326,7 @@ function render(){
  nav.style.display=view===6?"none":"flex";main.className=view===6?"study":"";
  nav.innerHTML='<strong><span>玉</span> JadeHSK</strong>'+names.map((n,i)=>button(icon(navIcons[i])+n,"starOnly=false;go("+(i===4?8:i)+")",view===i||i===4&&view===8||i===0&&view===5?"active":"")).join("");
 
- main.innerHTML=[home,library,()=>'<h1>Словарь</h1><input id="query" placeholder="Иероглиф, перевод или пиньинь" oninput="query=this.value;limit=60;search()"><label class="lesson-options"><input type="checkbox" '+(starOnly?"checked":"")+' onchange="starOnly=this.checked;search()">Только избранное</label><section id="results"></section>',
+ main.innerHTML=[home,library,()=>'<h1>Словарь</h1>'+dictionaryFilters()+'<input id="query" placeholder="Иероглиф, перевод или пиньинь" oninput="query=this.value;limit=60;search()"><label class="lesson-options"><input type="checkbox" '+(starOnly?"checked":"")+' onchange="starOnly=this.checked;limit=60;search()">Только избранное</label><section id="results"></section>',
  errorsPage,settings,setup,study,result,profilePage][view]();
  applyLook();
  if(playing)showPlaying(true);
