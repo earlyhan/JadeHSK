@@ -235,6 +235,20 @@ body[data-skin] button.playing{color:var(--contrast);background:var(--accent)}
 #results .word .hskTag{display:inline-block;font-size:11px;line-height:1.6;font-weight:650;color:var(--jade);background:var(--mint);padding:0 6px;border-radius:8px;white-space:nowrap;margin-right:6px}
 @media(max-width:620px){#dictLevels{gap:4px}#dictLevels button{font-size:clamp(11px,3.15vw,14px)}}
 @media(max-width:355px){#dictLevels{grid-template-columns:repeat(3,minmax(0,1fr))}}
+main.study{overflow-x:clip}
+#flash{position:relative;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y pinch-zoom;transition:transform .32s cubic-bezier(.18,.92,.3,1.22),box-shadow .22s}
+#flash:hover{transform:none}
+#flash.dragging,.swipeLayer .card{cursor:grabbing;transition:none;will-change:transform;z-index:1}
+.card[data-choice]{--choice:var(--jade)}
+.card[data-choice=no]{--choice:#b34a37}
+.dark .card[data-choice=no]{--choice:#ffac98}
+.card[data-choice]::before,.card[data-choice]::after{position:absolute;pointer-events:none;opacity:var(--amount,0);transition:opacity .15s}
+.card[data-choice]::before{content:"";inset:0;border-radius:inherit;background:linear-gradient(145deg,color-mix(in srgb,var(--choice) 16%,transparent),transparent 65%);box-shadow:inset 0 0 0 2px var(--choice)}
+.card[data-choice]::after{content:"Знаю  →";left:18px;top:16px;border:1.5px solid var(--choice);border-radius:24px;padding:7px 13px;font-size:15px;font-weight:700;color:var(--choice);background:var(--paper)}
+.card[data-choice=no]::after{content:"←  Ещё учу";left:auto;right:18px}
+.card[data-choice=no]::before{transform:scaleX(-1)}
+.card.dragging::before,.card.dragging::after{transition:none}
+.swipeLayer.study{position:fixed;inset:0;width:100%;margin:0;pointer-events:none;overflow:hidden;z-index:5}
 #swap{padding:24px}
 #swap p{color:var(--muted)}
 #swap button{width:100%}
@@ -1134,7 +1148,7 @@ function study(){
  if(!quiz){
   const example=examples[h]||starterExamples[h];
   const back='<span class="han">'+h+'</span><span class="pinyin">'+tones(i)+'</span>'+(s.face===2?"":r)+(db.examples&&example?'<small class="example">Пример · '+esc(example)+'</small>':"");
-  html+='<button id="flash" class="card '+(s.reveal?"flip":"")+'" onclick="reveal()">'+(s.reveal?back:'<span class="'+(front===h?"han":"")+'">'+front+'</span><small>'+(s.hint?p:"Нажми, чтобы перевернуть")+'</small>')+'</button><div class="row tools">'+tools+(s.reveal||s.face===4?"":button(s.hint?"Скрыть":"Пиньинь","hint()","plain"))+'</div><div class="answers">'+button("← Ещё учу","grade(false)","bad")+primary("Знаю →","grade(true)")+'</div>'+
+  html+='<button id="flash" class="card '+(s.reveal?"flip":"")+'" onclick="reveal()">'+(s.reveal?back:'<span class="'+(front===h?"han":"")+'">'+front+'</span><small>'+(s.hint?p:"Нажми, чтобы перевернуть")+'</small>')+'</button><div class="row tools">'+tools+(s.reveal||s.face===4?"":button(s.hint?"Скрыть":"Пиньинь","hint()","plain"))+'</div><div class="answers">'+button("← Ещё учу","swipeAnswer(false)","bad")+primary("Знаю →","swipeAnswer(true)")+'</div>'+
    (undo?button("↶ Вернуть карточку","backOne()","undo"):"")+
    '<small class="keyHelp">Пробел — перевернуть　 ← Ещё учу　 → Знаю</small>'
  }else{
@@ -1191,6 +1205,86 @@ function nextPhase(s){
  }
  s.wrong=[];
  return true
+}
+const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
+function swipePose(dx){
+ const angle=Math.max(-9,Math.min(9,dx*.047));
+ return 'translate3d('+dx+'px,'+(-Math.abs(angle)*1.3)+'px,0) rotate('+angle+'deg)'
+}
+function drawSwipe(card,dx){
+ card.dataset.choice=dx>0?"yes":"no";
+ card.style.setProperty("--amount",Math.min(1,Math.abs(dx)/65));
+ card.style.transform=quietMotion.matches?"none":swipePose(dx)
+}
+function attachSwipe(card){
+ let pointer=null,x,y,drag=false,ignoreClick=false;
+ card.addEventListener("click",e=>{
+  if(ignoreClick&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+ },true);
+ card.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0||pointer!==null)return;
+  pointer=e.pointerId;x=e.clientX;y=e.clientY;drag=false;ignoreClick=false;
+  card.setPointerCapture(pointer)
+ };
+ card.onpointermove=e=>{
+  if(pointer!==e.pointerId)return;
+  const dx=e.clientX-x,dy=e.clientY-y;
+  if(!drag){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
+   ignoreClick=true;
+   if(Math.abs(dx)<=Math.abs(dy)){pointer=null;return}
+   drag=true;
+   card.getAnimations().forEach(a=>a.cancel());
+   card.classList.remove("flip");
+   card.classList.add("dragging")
+  }
+  drawSwipe(card,dx)
+ };
+ function finish(e){
+  if(e.pointerId!==pointer)return;
+  pointer=null;
+  if(!drag)return;
+  drag=false;
+  const dx=e.clientX-x;
+  if(e.type==="pointerup"&&Math.abs(dx)>65&&Math.abs(dx)>Math.abs(e.clientY-y)){
+   swipeAnswer(dx>0,dx);return
+  }
+  card.classList.remove("dragging");
+  card.style.transform="";
+  card.style.setProperty("--amount",0)
+ }
+ card.onpointerup=card.onpointercancel=card.onlostpointercapture=finish
+}
+function swipeAnswer(ok,dx=0){
+ const card=document.querySelector("#flash");
+ if(!card||db.session?.phase>=3||view!==6)return;
+ if(quietMotion.matches||!card.animate)return grade(ok);
+ const dir=ok?1:-1;
+ card.classList.remove("flip");
+ card.classList.add("dragging");
+ card.getAnimations().forEach(a=>a.cancel());
+ card.style.transform="none";
+ const rect=card.getBoundingClientRect();
+ // Save the answer immediately. Only the outgoing visual stays for the animation.
+ grade(ok);
+ card.removeAttribute("id");
+ card.setAttribute("aria-hidden","true");card.inert=true;
+ const layer=document.createElement("div");
+ layer.className="swipeLayer study";
+ Object.assign(card.style,{position:"absolute",left:rect.left+"px",top:rect.top+"px",width:rect.width+"px",height:rect.height+"px",minHeight:"0"});
+ layer.append(card);document.body.append(layer);
+ drawSwipe(card,dir*70);
+ const end=dir*Math.max(rect.width*.83,Math.abs(dx)+120);
+ const out=card.animate([
+  {transform:swipePose(dx),opacity:1},
+  {transform:swipePose(dx+(end-dx)*.38),opacity:.92,offset:.4},
+  {transform:swipePose(end),opacity:0}
+ ],{duration:245,easing:"cubic-bezier(.27,.65,.38,1)",fill:"forwards"});
+ out.onfinish=out.oncancel=()=>layer.remove();
+ document.querySelector("#flash")?.animate([
+  {transform:"translateY(12px) scale(.96)",opacity:.4},
+  {transform:"translateY(0) scale(1)",opacity:1}
+ ],{duration:265,easing:"cubic-bezier(.2,.8,.25,1)"})
 }
 function grade(ok){
  const s=db.session,i=s.queue[s.pos];
@@ -1345,11 +1439,7 @@ function render(){
   const s=db.session;
   if(listen(s)&&!s.reveal&&s.answer===null&&lastSound!==s.queue[s.pos])say(s.queue[s.pos]);
   const card=document.querySelector("#flash");
-  if(card){
-   let x,y;
-   card.ontouchstart=e=>{x=e.touches[0].clientX;y=e.touches[0].clientY};
-   card.ontouchend=e=>{const t=e.changedTouches[0],dx=t.clientX-x;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(t.clientY-y)){e.preventDefault();grade(dx>0)}}
-  }
+  if(card)attachSwipe(card)
  }
 }
 document.onkeydown=e=>{
@@ -1363,7 +1453,7 @@ document.onkeydown=e=>{
  if(s.phase<3){
   
   if(k===" "){e.preventDefault();reveal()}
-  if(["arrowleft","arrowright"].includes(k)){e.preventDefault();grade(k==="arrowright")}
+  if(["arrowleft","arrowright"].includes(k)){e.preventDefault();swipeAnswer(k==="arrowright")}
  }
 };
 render();
