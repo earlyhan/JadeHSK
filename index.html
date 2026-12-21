@@ -379,10 +379,29 @@ function receiveActivity(a,raw){
   storeProfile({...local,...preferencesOf(remote)})
  }
 }
+// Sets are append-only. Preserve lesson order and keep different sets with the same name.
+function setsOf(...lists){
+ const unique=new Map();
+ for(const list of lists){
+  if(!Array.isArray(list))continue;
+  for(const item of list){
+   if(typeof item?.name!=="string"||!item.name.trim()||!Array.isArray(item.keys)||!item.keys.length)continue;
+   if(!item.keys.every(k=>typeof k==="string"&&Object.hasOwn(lessonNames,k)))continue;
+   const set={name:item.name.trim(),keys:[...item.keys]};
+   unique.set(JSON.stringify(set),set)
+  }
+ }
+ return [...unique.values()]
+}
+function receiveSets(raw){
+ const remote=setsOf(raw);
+ db.sets=setsOf(db.sets,remote);
+ return db.sets.length>remote.length
+}
 function snapshotOf(a){
  const p=localActivity();
  const devices={...a.devices,[a.device]:cleanDays(p.days)};
- return {...progressOf(db),profile:{...preferencesOf(p),devices}}
+ return {...progressOf(db),sets:setsOf(db.sets),profile:{...preferencesOf(p),devices}}
 }
 function profileData(){
  const p=localActivity();
@@ -403,13 +422,15 @@ async function refreshProfile(){
  try{
   const {data,error}=await cloud.from("jade_progress").select("revision,payload").eq("user_id",a.id).maybeSingle();
   if(error)throw error;
-  if(a!==account||a.version!==before||a.dirty||view!==8||document.querySelector(".identity details[open]"))return;
+  if(a!==account||a.version!==before||a.dirty||![1,8].includes(view)||document.querySelector(".identity details[open]"))return;
   if(data&&data.revision>before){
    receiveActivity(a,data.payload.profile);
    Object.assign(db,progressOf(data.payload));
-   a.version=data.revision;a.saved=JSON.stringify(snapshotOf(a));cacheProfile(a)
+   a.dirty=receiveSets(data.payload.sets);
+   a.version=data.revision;a.saved=JSON.stringify(snapshotOf(a));cacheProfile(a);
+   if(a.dirty){render();return upload(a)}
   }
-  syncStatus("Профиль обновлён");render()
+  syncStatus(view===1?"Наборы обновлены":"Профиль обновлён");render()
  }catch{if(a===account)syncStatus("Не удалось обновить профиль. Проверь сеть.")}
 }
 function accountUI(){
@@ -418,7 +439,7 @@ function accountUI(){
  if(!account)return '<section class="stack"><h2>Вход в JadeHSK</h2><small>Без входа прогресс остаётся в браузере. После входа Supabase хранит адрес почты, изученные слова, избранное, счётчики ошибок, никнейм, выбор аватара, цель и активность. На устройстве остаётся копия профиля даже после выхода. Для входа по почте открой ссылку на этом устройстве в том же браузере.</small>'+
  (cloudConfig.google?button("Войти через Google","login()","soft"):"")+
  '<form class="row" onsubmit="event.preventDefault();login(this.elements.email.value.trim())"><input name="email" type="email" autocomplete="email" placeholder="Электронная почта" aria-label="Электронная почта" required><button class="primary">Получить ссылку</button></form></section>';
- return '<section class="stack"><h2>Аккаунт</h2><b style="overflow-wrap:anywhere">'+esc(account.email)+'</b><small>Между устройствами сохраняются изученные слова, избранное, количество ошибок, профиль и календарь. Раунды и наборы остаются на устройстве.</small><small id="syncState" role="status">'+esc(syncMessage)+'</small><div class="row">'+button("Перенести гостевой прогресс","importGuest()","soft")+button("Выйти из аккаунта","logout()","plain")+'</div></section>'
+ return '<section class="stack"><h2>Аккаунт</h2><b style="overflow-wrap:anywhere">'+esc(account.email)+'</b><small>Между устройствами сохраняются изученные слова, избранное, наборы, количество ошибок, профиль и календарь. Раунды остаются на устройстве.</small><small id="syncState" role="status">'+esc(syncMessage)+'</small><div class="row">'+button("Перенести гостевой прогресс","importGuest()","soft")+button("Выйти из аккаунта","logout()","plain")+'</div></section>'
 }
 async function login(email){
  const redirect="https://earlyhan.github.io/JadeHSK/";
@@ -460,7 +481,7 @@ async function upload(a,retry=true){
    if(account!==a||!fresh.data)throw error;
    receiveActivity(a,fresh.data.payload.profile);
    mergeProgress(fresh.data.payload);a.version=fresh.data.revision;
-   cacheProfile(a);setTimeout(()=>upload(a,false),50);return
+   cacheProfile(a);if(view===1)render();setTimeout(()=>upload(a,false),50);return
   }
   if(error)throw error;
   a.version=data.revision;a.saved=snapshot;
@@ -473,13 +494,14 @@ async function upload(a,retry=true){
  }finally{a.busy=false}
 }
 function mergeProgress(source){
+ receiveSets(source.sets);
  const copy=progressOf(source);
  Object.assign(db.known,copy.known);
  Object.assign(db.stars,copy.stars);
  for(const [id,n] of Object.entries(copy.errors))db.errors[id]=Math.max(db.errors[id]||0,n)
 }
 function importGuest(){
- if(!account||!confirm("Добавить изученные слова, избранное, ошибки и календарь гостя? Если профиль ещё не настроен, перенесутся также никнейм, цель и аватар. Гостевая копия останется."))return;
+ if(!account||!confirm("Добавить изученные слова, избранное, наборы, ошибки и календарь гостя? Если профиль ещё не настроен, перенесутся также никнейм, цель и аватар. Гостевая копия останется."))return;
  const guest=JSON.parse(localStorage.getItem(key+".activity.guest")||'{"days":{}}');
  const p=localActivity();
  if(!p.edited&&!p.nick&&guest.target)Object.assign(p,preferencesOf(guest),{edited:Date.now()});
@@ -521,6 +543,7 @@ async function activate(user){
   if(db.session)delete db.session.since;
   if(conflict)mergeProgress(data?.payload||{});
   else if(!dirty)Object.assign(db,progressOf(data?.payload||{}));
+  const needsSetUpload=receiveSets(data?.payload?.sets);
   const avatar=String(user.user_metadata?.avatar_url||"");
   const deviceKey=profileKey(user.id)+".device";
   const device=localStorage.getItem(deviceKey)||crypto.randomUUID();
@@ -534,6 +557,7 @@ async function activate(user){
    const cloudProfile=readActivity(remote);
    if(JSON.stringify(cloudProfile.devices[device]||{})!==JSON.stringify(existing.days)||snapshot.profile.edited>cloudProfile.edited)account.dirty=true
   }else if(existing.nick||existing.avatar||existing.target||Object.keys(existing.days).length)account.dirty=true;
+  if(needsSetUpload)account.dirty=true;
   account.saved=JSON.stringify(snapshot);
   syncStatus(conflict?"Объединяем изменения":version?"Прогресс загружен":"Новый аккаунт · можно перенести гостевой прогресс");
   undo=null;selection=[];query="";starOnly=false;roundOrigin=null;go(view===4?4:view===8||!cached||authReturn?8:0)
@@ -551,7 +575,10 @@ function connectCloud(){
   cloud.auth.onAuthStateChange((event,session)=>{
    if(["INITIAL_SESSION","SIGNED_IN","SIGNED_OUT"].includes(event))setTimeout(()=>activate(session?.user),0)
   });
-  window.addEventListener("online",()=>upload(account))
+  window.addEventListener("online",()=>view===1?refreshProfile():upload(account));
+  document.addEventListener("visibilitychange",()=>{
+   if(document.visibilityState==="visible"&&view===1)refreshProfile()
+  })
  };
  document.head.append(script)
 }
@@ -665,6 +692,7 @@ function home(){
 }
 function library(){
  return '<div class="bar"><h1>Мои наборы</h1>'+primary(icon("plus")+" Собрать набор","combine=true;basket=[];go(0)")+'</div>'+
+ (account?'<div class="bar"><small id="syncState" role="status">'+esc(syncMessage)+'</small>'+button("Обновить","refreshProfile()","plain")+'</div>':"")+
  (db.sets.length?'<div class="grid">'+db.sets.map((set,i)=>button('<b>'+esc(set.name)+'</b><small>'+group(set.keys)+'</small>',"openLesson(db.sets["+i+"].keys)","tile")).join("")+'</div>':'<section>Выбери уроки на главной и сохрани их в один набор.</section>')+
  (db.recent.length?'<h2>Недавно открытые</h2><div class="grid">'+db.recent.map(k=>lessonCard(k)).join("")+'</div>':"")+
  button(icon("star")+" Избранное · "+Object.keys(db.stars).length,"starOnly=true;dictLevel=0;limit=60;query='';go(2)","soft")
@@ -767,8 +795,8 @@ function landscape(){
 function storeSet(){
  const name=prompt("Название набора",group(selection));
  if(!name?.trim())return;
- db.sets.push({name:name.trim(),keys:[...selection]});
- go(1)
+ db.sets=setsOf(db.sets,[{name,keys:selection}]);
+ go(1);if(account)upload(account)
 }
 function star(i){if(db.stars[i])delete db.stars[i];else db.stars[i]=true;save();if(view===2)search();else render()}
 const board=document.getElementById('board');
@@ -1343,7 +1371,7 @@ function go(v){
  }
  if(v===6)db.session.since=Date.now();
  view=v;stopSound();warn("");save();render();scrollTo(0,0);
- if(v===8&&account&&!account.dirty)refreshProfile()
+ if((v===8||v===1)&&account&&!account.dirty)refreshProfile()
 }
 const profileStorage=()=>key+".activity."+(account?.id||"guest");
 function localActivity(){
