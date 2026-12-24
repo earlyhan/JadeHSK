@@ -200,8 +200,6 @@ body[data-skin] button.playing{color:var(--contrast);background:var(--accent)}
 .playing svg{animation:pulse .32s infinite alternate}
 .tools [data-sound]{min-width:7.8em;transition:box-shadow .18s}
 .tools [data-sound].playing{box-shadow:0 0 0 4px var(--mint)}
-.tools .played{animation:echoRing .65s ease-out}
-@keyframes echoRing{from{box-shadow:0 0 0 2px var(--jade)}to{box-shadow:0 0 0 7px transparent}}
 .study .example{display:block;max-width:100%;line-height:1.5;font-size:16px;white-space:normal}
 @media(min-width:960px){
  #board:has(#sheet){width:610px;padding:26px}
@@ -256,11 +254,26 @@ main.study{overflow-x:clip}
 .card[data-choice=no]::before{transform:scaleX(-1)}
 .card.dragging::before,.card.dragging::after{transition:none}
 .swipeLayer.study{position:fixed;inset:0;width:100%;margin:0;pointer-events:none;overflow:hidden;z-index:5}
-#swap{padding:24px}
-#swap p{color:var(--muted)}
-#swap button{width:100%}
-
-#swap [hidden]{display:none}
+.study .restart{align-self:center;color:var(--muted);font-size:13px}
+.homeRecent{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:0 28px}
+#recentBlock[hidden]{display:none}
+#recentBlock h2{margin-bottom:6px}
+body[data-page="5"] .lesson-options input[type=checkbox]{
+ width:36px;height:22px;border:0;border-radius:20px;background:var(--muted);place-items:center start;padding:3px
+}
+body[data-page="5"] .lesson-options input[type=checkbox]:checked{background:var(--jade)}
+body[data-page="5"] .lesson-options input[type=checkbox]::after{
+ content:"";width:16px;height:16px;border:0;border-radius:50%;background:var(--contrast);transform:none
+}
+body[data-page="5"] .lesson-options input[type=checkbox]:checked::after{transform:translateX(14px)}
+body[data-page="0"] .inkArt:before{top:0}
+#lessonTools .daily{display:none}
+@media(min-width:881px){
+ body[data-page="0"] .inkHeader{display:none}
+ #lessonTools .daily{display:flex;margin:0;width:52px;height:52px}
+ #lessonTools .todayLabel{font-weight:700}
+}
+@media(max-width:880px){.todayLabel{display:none}}
 .lesson-options input[type=checkbox]{
  -webkit-appearance:none;appearance:none;flex:none;box-sizing:border-box;
  width:22px;height:22px;padding:0;border:1.5px solid var(--muted);border-radius:50%;
@@ -590,11 +603,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 */
 </style>
 <dialog id="swap" aria-labelledby="swapTitle">
- <h2 id="swapTitle">Есть незавершённое занятие</h2><p></p>
- <small>Новый раунд заменит текущий. Изученные слова и история ошибок сохранятся.</small>
- <button id="keep" class="soft">Продолжить занятие</button>
- <button id="replace" class="primary">Начать новый раунд</button>
- <button onclick="this.closest('dialog').close()">Отмена</button>
+ <h2 id="swapTitle">Начать раунд заново?</h2>
+ <p>Позиция и счёт этого раунда сбросятся. Знакомые слова и история ошибок сохранятся.</p>
+ <div class="row"><button onclick="swap.close()">Отмена</button>
+ <button class="primary" onclick="restartRound()">Начать заново</button></div>
 </dialog>
 <div id="msg" role="status" aria-live="polite"></div><nav></nav><main></main><dialog id="board"></dialog>
 <script>/**
@@ -951,10 +963,13 @@ const deck=()=>[...new Set(selection.flatMap(ids))];
 function title(k){let [l,n]=k.split(".");return "HSK "+l+(l<4?"":n<=(l==4?10:18)?"上":"下")+" · Урок "+n}
 const count=a=>a.filter(i=>db.known[i]).length;
 const progress=(a,b)=>'<progress value="'+a+'" max="'+(b||1)+'"></progress>';
-function inkHeader(){
+function dailyGoal(){
  const p=profileData(),target=p.target||10,today=p.days[localDay()]?.[0]||0;
+ return `<button class="daily" aria-label="Дневная цель · ${today} из ${target} ответов" style="--pct:${Math.min(100,today/target*100)}%" onclick="go(8)">${today} / ${target}</button>`
+}
+function inkHeader(){
  return `<div class="inkHeader"><div class="seal">玉</div><div class="logotype">JadeHSK<small>by earlyhan</small></div>
- <button class="daily" aria-label="Дневная цель · ${today} из ${target} ответов" style="--pct:${Math.min(100,today/target*100)}%" onclick="go(8)">${today} / ${target}</button></div>`
+${dailyGoal()}</div>`
 }
 function inkHome(){
  const s=db.session,last=db.recent.find(k=>Object.hasOwn(lessonNames,k));
@@ -969,8 +984,9 @@ function inkHome(){
   <h1 class="${k||!s?'brush':''}">${heading}</h1>
   <p>${subtitle}</p>
   ${primary((s||last?"Продолжить":"К урокам")+' <span aria-hidden="true">→</span>',action)}</div></div>
+  <div id="recentBlock"></div>
   <div id="lessonTools" class="bar"><h2>Уроки</h2>
-  <button class="plain" aria-label="Поиск уроков" onclick="toggleLookup()">${icon("search")}</button></div>
+  <button class="plain" aria-label="Поиск уроков" onclick="toggleLookup()">${icon("search")}</button><span class="todayLabel">Цель на сегодня</span>${dailyGoal()}</div>
   <label class="lookup" ${lessonQuery?"":"hidden"}>${icon("search")}<input type="search" id="lessonSearch" placeholder="Поиск по всем уровням HSK" aria-label="Поиск урока" oninput="lessonQuery=this.value;showLessons()"></label>
   <div id="batch"></div>
   <div id="filters" class="row"></div><div id="tray"></div><div id="catalog"></div>`
@@ -1006,7 +1022,7 @@ let lessonFrom=0;
 function openLesson(keys){
  lessonFrom=view===1?1:0;
  selection=[...keys];combine=false;basket=[];omitKnown=false;mixFirst=false;
- go(5)
+ remember();go(5)
 }
 function chooseLesson(k){
  if(!combine){openLesson([k]);return}
@@ -1020,11 +1036,11 @@ function changeLevel(n){
  document.querySelector(".lookup").hidden=true;
  showLessons()
 }
-function lessonCard(k,multi=false){
+function lessonCard(k,multi=false,recent=false){
  const a=ids(k),n=count(a),checked=multi&&basket.includes(k);
  return `<button aria-label="${title(k)} · ${chapter(k)} · ${wordCount(a.length)} · ${Math.round(n*100/a.length)}%" class="lesson ${checked?"included":""}" data-lesson="${k}" ${multi?'aria-pressed="'+checked+'"':''} onclick="${multi?"chooseLesson('"+k+"')":"openLesson(['"+k+"'])"}">
  <span class="order">${k.split(".")[1].padStart(2,"0")}</span>
- ${multi||view===1||lessonQuery.trim()?'<span class="bar"><span class="num">HSK '+k.split(".")[0]+' · '+wordCount(a.length)+'</span>'+(multi?icon(checked?"circle-check":"plus"):"")+'</span>':""}
+ ${multi||recent||view===1||lessonQuery.trim()?'<span class="bar"><span class="num">HSK '+k.split(".")[0]+' · '+wordCount(a.length)+'</span>'+(multi?icon(checked?"circle-check":"plus"):"")+'</span>':""}
  <span class="cn" lang="zh-Hans">${chapter(k)}</span><span class="ru">${translation(k)}</span>
  <span class="lessonFoot">${progress(n,a.length)}<small>${Math.round(n*100/a.length)}%</small></span></button>`
 }
@@ -1033,6 +1049,10 @@ function showLessons(){
  const match=allLessons.filter(k=> (q||!level||k.startsWith(level+"."))&&
   (/^\d+$/.test(q)?Number(q)===Number(k.split('.')[1]):[title(k),chapter(k),translation(k),k].join(" ").toLowerCase().includes(q)));
  document.querySelector("#filters").innerHTML=[1,2,3,4,5].map(l=>button("HSK "+l,"changeLevel("+l+")",!q&&level===l?"primary":"")).join("");
+ const block=document.querySelector("#recentBlock");
+ const recent=db.recent.filter(k=>Object.hasOwn(lessonNames,k)).slice(0,3);
+ block.hidden=!recent.length||combine||!!q;
+ block.innerHTML=block.hidden?"":'<h2>Недавние уроки</h2><div class="homeRecent">'+recent.map(k=>lessonCard(k,false,true)).join("")+'</div>';
  const area=document.querySelector("#catalog");
  area.innerHTML=match.length?match.map(k=>lessonCard(k,combine)).join(""):'<section>Такого урока нет. Попробуй другой запрос или уровень.</section>';
  document.querySelector("#batch").hidden=!combine&&document.querySelector(".lookup").hidden;
@@ -1065,14 +1085,21 @@ const training=[
  ["pencil-line","Письмо","Напиши иероглиф по чертам"],
  ["shapes","Найди пару","Соедини слова с переводами"]
 ];
+function roundLabel(mode,pool,fallback){
+ if(mode>5)return fallback;
+ if(mode===5)pool=pool.filter(i=>variants(i).length);
+ const saved=findRound(mode,pool,group(selection));
+ return saved?'Продолжить раунд · '+(saved.pos+1)+' / '+saved.queue.length:fallback
+}
 function setup(){
  const a=deck(),pool=filteredDeck(),single=selection.length===1,k=selection[0];
  const heading=single?'<small>'+title(k)+'</small><h1 lang="zh-Hans">'+chapter(k)+'</h1><p class="sub">'+translation(k)+'</p>':'<h1>'+group(selection)+'</h1><p class="sub">'+selection.map(x=>title(x)+" · "+chapter(x)).join(" / ")+'</p>';
  return '<div class="bar">'+button(icon("arrow-left")+(lessonFrom?" К наборам":" К урокам"),"go("+lessonFrom+")","plain")+'<div class="row">'+button("Изменить","combine=true;basket=[...selection];go(0)")+button(icon("bookmark")+" Сохранить набор","storeSet()","soft")+'</div></div>'+
- '<div>'+heading+'</div><section class="stack"><div class="bar"><b>Знаю '+count(a)+' из '+a.length+'</b><label>Первой стороной '+select("face",faces)+'</label></div>'+progress(count(a),a.length)+
+ '<div>'+heading+'</div><section class="stack"><div class="bar"><b>Знаю '+count(a)+' из '+a.length+' · '+Math.round(count(a)*100/a.length)+'%</b><label>Первой стороной '+select("face",faces)+'</label></div>'+progress(count(a),a.length)+
+ '<small>Процент — доля слов, которые ты знаешь. Повторный верный ответ за то же слово процент не увеличивает.</small>'+
  '<div class="row lesson-options"><label><input type="checkbox" '+(omitKnown?'checked':'')+' onchange="omitKnown=this.checked;render()">Пропустить знакомые</label><label><input type="checkbox" '+(mixFirst?'checked':'')+' onchange="mixFirst=this.checked">Перемешать</label></div>'+
- (pool.length?primary(icon("circle-play")+" Закрепить после урока · "+wordCount(pool.length),"launch(0)")+'<small>Карточки → сложные слова → аудирование → тест → итоги</small>':"<b>Все слова знакомы. Сними фильтр для повторения.</b>")+'</section>'+
- (pool.length?'<div class="training">'+training.map(([symbol,label,help],index)=>button(icon(symbol)+"<b>"+label+"</b><small>"+help+"</small>","launch("+(index+1)+")","tile")).join("")+'</div>':"")+
+ (pool.length?primary(icon("circle-play")+" Закрепить после урока · "+roundLabel(0,pool,wordCount(pool.length)),"launch(0)")+'<small>Карточки → сложные слова → аудирование → тест → итоги</small>':"<b>Все слова знакомы. Сними фильтр для повторения.</b>")+'</section>'+
+ (pool.length?'<div class="training">'+training.map(([symbol,label,help],index)=>button(icon(symbol)+"<b>"+label+"</b><small>"+roundLabel(index+1,pool,help)+"</small>","launch("+(index+1)+")","tile")).join("")+'</div>':"")+
  '<h2>Слова набора</h2><section>'+wordList(a)+'</section>'
 }
 function launch(mode){
@@ -1110,7 +1137,6 @@ function showPlaying(on){
  document.querySelectorAll("[data-sound]").forEach(b=>{
   const slow=b.hasAttribute("data-slow");
   const active=on&&Number(b.dataset.sound)===lastSound&&slow===slowSound;
-  b.classList.remove("played");
   b.classList.toggle("playing",active);
   b.setAttribute("aria-pressed",String(active));
   if(b.classList.contains("pronunciation"))b.setAttribute("aria-label",active?"Играет":"Послушать слово");
@@ -1161,10 +1187,11 @@ function say(i,slow=false){
  const rate=slow?.74:Number(db.rate);
  const finish=message=>{
   if(!valid())return;
-  const completed=!message&&document.querySelector(".tools .playing");
+  if(!message&&playing){
+   const left=visibleUntil-performance.now();
+   if(left>0){clearTimeout(soundTimer);soundTimer=setTimeout(()=>finish(),Math.ceil(left));return}
+  }
   stopSound();
-  // Brief visual feedback even when a syllable lasts less than half a second.
-  if(completed)completed.classList.add("played");
   // Don't auto-retry on every re-render of the same question.
   lastSound=i;
   if(message)warn(message)
@@ -1175,7 +1202,12 @@ function say(i,slow=false){
   clearTimeout(soundTimer);
   soundTimer=setTimeout(()=>finish("Голос не ответил. Нажми «Слушать» ещё раз."),15000)
  }
- function started(){if(valid()){watch();showPlaying(true)}}
+ let visibleUntil=0;
+ function started(){
+  if(!valid())return;
+  visibleUntil=performance.now()+700;
+  watch();showPlaying(true)
+ }
  try{
   if(db.voice==="built"){
    readPack("recordings","озвучку",valid,clips=>{
@@ -1364,7 +1396,13 @@ function variants(i){
  }
  return shuffle(result).slice(0,3)
 }
+
 const swap=document.getElementById("swap");
+function restartRound(){
+ const s=db.session;
+ swap.close();
+ beginRound(s.mode,s.all,s.name)
+}
 function modeError(error){
  console.error(error);
  warn("Не удалось открыть тренировку. Выбери другой урок или попробуй ещё раз.")
@@ -1386,33 +1424,50 @@ function leaveStudy(){
  }else if(target===3&&roundOrigin)errorHistory=roundOrigin.errorHistory;
  go(target)
 }
+// Only the active round lives in db. Park other positions per tab and account.
+const tabRounds=new Map();
+function parked(){
+ const id=key+".rounds."+(account?.id||"guest");
+ if(!tabRounds.has(id)){
+  let list=[];
+  try{const data=JSON.parse(sessionStorage.getItem(id));if(Array.isArray(data))list=data}catch{}
+  tabRounds.set(id,list)
+ }
+ return {id,list:tabRounds.get(id)}
+}
+const hasProgress=s=>s&&(s.answers||s.pos||s.answer!=null);
+function matchesRound(s,mode,pool,name){
+ return s.mode===mode&&s.name===name&&s.all.length===pool.size&&s.all.every(i=>pool.has(i))
+}
+function findRound(mode,a,name){
+ const pool=new Set(a);
+ return [db.session,...parked().list].find(s=>hasProgress(s)&&matchesRound(s,mode,pool,name))
+}
+function switchRound(previous,current){
+ const {id,list}=parked();
+ const pool=new Set(current.all);
+ const rest=list.filter(s=>!matchesRound(s,current.mode,pool,current.name));
+ if(hasProgress(previous)&&!matchesRound(previous,current.mode,pool,current.name))rest.unshift(previous);
+ tabRounds.set(id,rest);
+ try{sessionStorage.setItem(id,JSON.stringify(rest))}catch{warn("Другие раунды сохранятся только до перезагрузки страницы.")}
+}
 function start(mode,a=deck(),name=group(selection)){
  try{
   if(mode===5)a=a.filter(i=>variants(i).length);
   if(!a.length)return warn(mode===5?"В этом наборе нет слов с обозначенным тоном.":"В наборе нет слов для тренировки.");
-  if(!db.session||(!db.session.answers&&!db.session.pos&&db.session.answer==null))
-   return beginRound(mode,a,name);
-  // Native confirm() can be silently suppressed in embedded browsers.
-  const current=db.session;
-  const pool=new Set(current.all);
-  const same=current.mode===mode&&a.length===pool.size&&a.every(i=>pool.has(i))&&name===current.name;
-  swap.querySelector("p").textContent=current.name+" · "+modes[current.mode]+" · "+(current.pos+1)+" / "+current.queue.length;
-  swap.querySelector("small").textContent="Сбросятся позиция в раунде и его счёт"+
-   (current.answer!=null?". Последний выбор ещё не засчитан":"")+". Изученные слова и история ошибок сохранятся.";
-  const resume=swap.querySelector("#keep");
-  resume.hidden=!same;
-  resume.onclick=()=>{swap.close();go(6)};
-  swap.querySelector("#replace").onclick=()=>{swap.close();beginRound(mode,a,name)};
-  swap.showModal()
+  beginRound(mode,a,name,view===7?null:findRound(mode,a,name))
  }catch(error){modeError(error)}
 }
-function beginRound(mode,a,name){
+function beginRound(mode,a,name,resume){
  const previous=db.session,oldUndo=undo,oldView=view,oldOrigin=roundOrigin;
- if(view!==7)roundOrigin={view,lessonFrom,omitKnown,mixFirst,dictLevel,query,starOnly,limit,errorHistory};
+ if(view!==7&&view!==6)roundOrigin={view,lessonFrom,omitKnown,mixFirst,dictLevel,query,starOnly,limit,errorHistory};
  try{
   if(view===5)remember(true);
-  db.session={mode,name,all:a,queue:[...a],phase:mode||1,pos:0,hits:{},round:1,wrong:[],bad:[],answers:0,correct:0,face:db.face};
-  undo=null;prepare();go(6)
+  db.session=resume||{mode,name,all:a,queue:[...a],phase:mode||1,pos:0,hits:{},round:1,wrong:[],bad:[],answers:0,correct:0,face:db.face};
+  if(previous!==resume)undo=null;
+  if(!resume)prepare();
+  go(6);
+  switchRound(previous,db.session)
  }catch(error){
   roundOrigin=oldOrigin;db.session=previous;undo=oldUndo;view=oldView;save();
   try{render()}finally{modeError(error)}
@@ -1481,6 +1536,7 @@ function study(){
   html+='<section class="center stack"><b class="'+(listen(s)?"audioTitle":"han")+'">'+front+'</b><div class="row tools">'+tools+'</div></section><div class="answers">'+s.choices.map((x,j)=>'<button '+(s.answer===null?'onclick="pick('+j+')"':'disabled class="'+(j===s.solution?"active":j===s.answer?"bad":"")+'"')+'>'+esc(x)+'</button>').join("")+'</div>';
   if(s.answer!==null)html+='<section class="stack"><b>'+(s.answer===s.solution?"Верно":"Правильный ответ")+' · '+h+' '+tones(i)+'</b>'+r+primary("Дальше →","grade()")+'</section>'
  }
+ if(hasProgress(s))html+=button("Начать заново","swap.showModal()","plain restart");
  return html
 }
 function hint(){db.session.hint=!db.session.hint;render()}
