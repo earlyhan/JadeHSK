@@ -922,8 +922,8 @@ function errorsPage(){
  return inkHeader()+'<div class="reviewTitle"><h1>Слова для повторения</h1><p>В очереди — слова, которые пора повторить. В истории — все слова с ошибками.</p></div><div class="reviewTabs">'+
  button("К повторению · "+active.length,"errorHistory=false;render()",errorHistory?"":"active")+
  button("История · "+all.length,"errorHistory=true;render()",errorHistory?"active":"")+
- '</div>'+(items.length?primary("Повторить "+wordCount(items.length)+" →",errorHistory?"reviewNow(errorWords())":"reviewNow()")+
- '<div class="reviewList">'+items.map(reviewRow).join("")+'</div>':
+ '</div>'+(active.length?primary("Повторить "+wordCount(active.length)+" →","reviewNow()"):"")+
+ (items.length?'<div class="reviewList">'+items.map(reviewRow).join("")+'</div>':
  '<section>'+(errorHistory?"Ошибок пока нет.":"Сейчас нет слов к повторению. Новые появятся по расписанию.")+'</section>')
 }
 function stage(s){
@@ -1072,10 +1072,10 @@ function scoreAnswer(s,ok){
 function grade(ok){
  const s=db.session;
  if(s.phase>=3&&s.answer===null)return;
- // Earlier versions stored the selection before revealing and scoring it.
- if(s.phase<3||!s.reveal){
+ // Quiz answers are scored only by pick(), even for restored sessions.
+ if(s.phase<3){
   undo=JSON.stringify(db);
-  scoreAnswer(s,s.phase<3?ok:s.answer===s.solution)
+  scoreAnswer(s,ok)
  }
  s.pos++;
  if(s.pos>=s.queue.length){
