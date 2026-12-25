@@ -1,0 +1,26 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>JadeHSK 2.0 by earlyhan · Китайский</title>
+<link rel="icon" href="assets/jade.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#fff6e5">
+<meta name="description" content="JadeHSK — китайский по урокам HSK 1–5. Повторяй слова на карточках, слушай произношение и пиши иероглифы по чертам.">
+<meta property="og:title" content="JadeHSK 2.0 by earlyhan">
+<meta property="og:description" content="106 уроков китайского языка, 4 082 слова и личная подборка для повторения.">
+<meta property="og:image" content="https://earlyhan.github.io/JadeHSK/assets/banner.png">
+
+<style>
+#boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#fcf4e3;color:#123b21;font:600 16px system-ui;z-index:100}
+#boot:before{content:"";width:32px;height:32px;border:3px solid #86bbad55;border-top-color:currentColor;border-radius:50%;animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style><link rel="manifest" href="manifest.webmanifest"></head><body><div id="boot" role="status">Загружаем JadeHSK…</div>
+<link rel="stylesheet" href="jade.css"><link rel="stylesheet" href="studio.css">
+
+<dialog id="swap" aria-labelledby="swapTitle">
+ <h2 id="swapTitle">Начать раунд заново?</h2>
+ <p>Позиция и счёт этого раунда сбросятся. Знакомые слова и история ошибок сохранятся.</p>
+ <div class="row"><button onclick="swap.close()">Отмена</button>
+ <button class="primary" onclick="restartRound()">Начать заново</button></div>
+</dialog>
+<div id="msg" role="status" aria-live="polite"></div><nav></nav><main></main><dialog id="board"></dialog>
+<dialog id="studio"></dialog>
+<script src="writer.js"></script><script src="data/course.js"></script>
+<script src="studio.js"></script><script src="app.js"></script></body></html>
