@@ -922,7 +922,7 @@ function errorsPage(){
  return inkHeader()+'<div class="reviewTitle"><h1>Слова для повторения</h1><p>В очереди — слова, которые пора повторить. В истории — все слова с ошибками.</p></div><div class="reviewTabs">'+
  button("К повторению · "+active.length,"errorHistory=false;render()",errorHistory?"":"active")+
  button("История · "+all.length,"errorHistory=true;render()",errorHistory?"active":"")+
- '</div>'+(active.length?primary("Повторить "+wordCount(active.length)+" →","reviewNow()"):"")+
+ '</div>'+(active.length?primary("Повторить "+wordCount(active.length)+" →","reviewDue()"):"")+
  (items.length?'<div class="reviewList">'+items.map(reviewRow).join("")+'</div>':
  '<section>'+(errorHistory?"Ошибок пока нет.":"Сейчас нет слов к повторению. Новые появятся по расписанию.")+'</section>')
 }

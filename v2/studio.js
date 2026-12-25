@@ -33,7 +33,7 @@ function todayPanel(){
  const p=profileData(),done=p.days[localDay()]?.[0]||0,n=dueList().length
  let streak=0
  while(p.days[localDay(streak+(done?0:1))]?.[0])streak++
- return `<section class="plan"><div><small>今日 · Сегодня　/　Серия · ${streak} дн.</small><h2>${n?'Повторить · '+wordCount(n):done>=(p.target||10)?'Цель достигнута':'План на день'}</h2><small>${n?'Около '+Math.ceil(n/5)+' мин':done+' из '+(p.target||10)+' ответов · HSK '+level}</small></div><div class="row">${primary(n?'Повторить →':'Начать практику →','reviewNow()')}${button('Мини-экзамен','examMenu()','plain')}</div></section>`
+ return `<section class="plan"><div><small>今日 · Сегодня　/　Серия · ${streak} дн.</small><h2>${n?'Повторить · '+wordCount(n):done>=(p.target||10)?'Цель достигнута':'План на день'}</h2><small>${n?'Около '+Math.ceil(n/5)+' мин':done+' из '+(p.target||10)+' ответов · HSK '+level}</small></div><div class="row">${primary(n?'Повторить →':'Начать практику →',n?'reviewDue()':'reviewNow()')}${button('Мини-экзамен','examMenu()','plain')}</div></section>`
 }
 function popup(title,body){
  stopSound()
@@ -51,9 +51,15 @@ function detail(i){
  ${related.length?'<small>Слова с '+esc(h)+'</small><div class="row">'+related.map(j=>button(esc(words[j][0]),'detail('+j+')')).join('')+'</div>':''}`)
 }
 let queue,personal,scheduled=false
-function reviewNow(list,custom=false){
+// A review action must never fall back to new words if the queue expires.
+function reviewDue(){
+ const due=dueList()
+ if(!due.length){render();return}
+ reviewNow(due,false,true)
+}
+function reviewNow(list,custom=false,fromSchedule=false){
  const x=notebook()
- queue=list||dueList();personal=custom;scheduled=!list&&queue.length>0
+ queue=list||dueList();personal=custom;scheduled=fromSchedule||(!list&&queue.length>0)
  if(!queue.length)queue=shuffle(words.flatMap((w,i)=>w[3]===level&&!x.items[i]?[i]:[])).slice(0,Math.min(10,profileData().target||10))
  if(!queue.length)return popup('Всё повторено' ,'Следующая тренировка появится, когда подойдёт срок.')
  touchClock();reviewCard()
@@ -183,7 +189,7 @@ async function restore(file){
  }catch{warn('Не удалось прочитать копию JadeHSK 2.0')}
 }
 function toolsPanel(){
- return '<section class="stack"><h2>JadeHSK 2.0</h2>'+button('Скачать для офлайн-занятий','offline(this)','soft')+'<small>Около 26 МБ с голосом Huayan и письмом. На iPhone открой в Safari → Поделиться → На экран «Домой». Загрузи курс в установленном приложении.</small><h2>Копия слов и наборов</h2><small>Знакомые слова, избранное, ошибки, интервалы, наборы и свои карточки. Без данных входа.</small>'+button('Скачать копию','backup()')+'<div class="stack"><b>Восстановить из копии</b><div class="fileRow"><label class="filePick">Выбрать файл<input type="file" accept=".json,application/json" onchange="chooseBackup(this)"></label><small id="fileName" role="status">Файл не выбран</small></div></div><details><summary>Как хранятся данные</summary><p>Гостевые занятия, дневник 2.0, свои карточки и интервалы хранятся в этом браузере. При входе в Supabase отправляются профиль, счётчики активности, знакомые слова, ошибки, избранное, наборы и недавние уроки. Вход через Google может открыть основную версию. Вернись в 2.0 и обнови страницу. Без сети доступен гостевой режим. Для удаления облачных данных обратись к владельцу проекта.</p></details></section>'
+ return '<section class="stack"><h2>JadeHSK 2.0</h2><small>Бета · сборка 04</small>'+button('Скачать для офлайн-занятий','offline(this)','soft')+'<small>Около 26 МБ с голосом Huayan и письмом. На iPhone открой в Safari → Поделиться → На экран «Домой». Загрузи курс в установленном приложении.</small><h2>Копия слов и наборов</h2><small>Знакомые слова, избранное, ошибки, интервалы, наборы и свои карточки. Без данных входа.</small>'+button('Скачать копию','backup()')+'<div class="stack"><b>Восстановить из копии</b><div class="fileRow"><button type="button" class="filePick" onclick="this.nextElementSibling.click()" aria-describedby="fileName">Выбрать файл</button><input hidden type="file" accept=".json,application/json" onchange="chooseBackup(this)"><small id="fileName" role="status">Файл не выбран</small></div></div><details><summary>Как хранятся данные</summary><p>Гостевые занятия, дневник 2.0, свои карточки и интервалы хранятся в этом браузере. При входе в Supabase отправляются профиль, счётчики активности, знакомые слова, ошибки, избранное, наборы и недавние уроки. Вход через Google может открыть основную версию. Вернись в 2.0 и обнови страницу. Без сети доступен гостевой режим. Для удаления облачных данных обратись к владельцу проекта.</p></details></section>'
 }
 async function offline(b){
  b.disabled=true

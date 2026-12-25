@@ -1,10 +1,15 @@
-const version='jade2-03',core=['./','index.html','manifest.webmanifest','jade.css','studio.css','app.js','studio.js','writer.js','data/course.js',...['192.png','512.png','apple-touch-icon.png','jade.svg','seasons.webp','cranes.webp','brush.woff','manrope.woff'].map(n=>'assets/'+n)]
+const version='jade2-04',core=['./','index.html','manifest.webmanifest','jade.css','studio.css?v=04','app.js?v=04','studio.js?v=04','writer.js','data/course.js',...['192.png','512.png','apple-touch-icon.png','jade.svg','seasons.webp','cranes.webp','brush.woff','manrope.woff'].map(n=>'assets/'+n)]
 const extra=['data/strokes.json',...Array.from({length:41},(_,i)=>'data/audio'+i+'.json')]
 // Keep the already downloaded recordings and strokes from the first beta.
 const mediaCache='jade2-01'
 const media=new Set(extra.map(n=>new URL(n,self.registration.scope).href))
 const urls=new Set([...core,...extra].map(n=>new URL(n,self.registration.scope).href))
-self.oninstall=e=>e.waitUntil(caches.open(version).then(c=>c.addAll(core)))
+self.oninstall=e=>e.waitUntil((async()=>{
+ const cache=await caches.open(version)
+ const requests=core.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'}))
+ await cache.addAll(requests)
+ await self.skipWaiting()
+})())
 self.onactivate=e=>e.waitUntil(self.clients.claim())
 self.onfetch=e=>{
  if(e.request.method!=='GET'||!urls.has(e.request.url))return
