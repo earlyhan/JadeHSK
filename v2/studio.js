@@ -33,7 +33,7 @@ function todayPanel(){
  const p=profileData(),done=p.days[localDay()]?.[0]||0,n=dueList().length
  let streak=0
  while(p.days[localDay(streak+(done?0:1))]?.[0])streak++
- return `<section class="plan"><div><small>今日 · Сегодня　/　Серия · ${streak} дн.</small><h2>${n?'Повторить · '+wordCount(n):done>=(p.target||10)?'Цель достигнута':'План на день'}</h2><small>${n?'До 20 слов за подход · около '+Math.ceil(Math.min(n,20)/5)+' мин':done+' из '+(p.target||10)+' ответов · HSK '+level}</small></div><div class="row">${primary(n?'Повторить →':'Начать практику →','reviewNow()')}${button('Мини-экзамен','examMenu()','plain')}</div></section>`
+ return `<section class="plan"><div><small>今日 · Сегодня　/　Серия · ${streak} дн.</small><h2>${n?'Повторить · '+wordCount(n):done>=(p.target||10)?'Цель достигнута':'План на день'}</h2><small>${n?'Около '+Math.ceil(n/5)+' мин':done+' из '+(p.target||10)+' ответов · HSK '+level}</small></div><div class="row">${primary(n?'Повторить →':'Начать практику →','reviewNow()')}${button('Мини-экзамен','examMenu()','plain')}</div></section>`
 }
 function popup(title,body){
  stopSound()
@@ -41,7 +41,7 @@ function popup(title,body){
  if(!studio.open)studio.showModal()
  studio.scrollTop=0
 }
-studio.addEventListener('close',()=>{stopSound();if([0,1,8].includes(view))render()})
+studio.addEventListener('close',()=>{stopSound();if([0,1,3,8].includes(view))render()})
 function detail(i){
  const [h,p,r,l]=words[i],v=notebook().items[i],example=examples[h]||starterExamples[h]
  const related=words.flatMap(([t],j)=>j!==i&&t.includes(h)?[j]:[]).slice(0,5)
@@ -50,10 +50,10 @@ function detail(i){
  <div class="row">${button('Прописать','studio.close();openWriting(['+i+'])')}${button('Повторить','reviewNow(['+i+'])','primary')}</div>
  ${related.length?'<small>Слова с '+esc(h)+'</small><div class="row">'+related.map(j=>button(esc(words[j][0]),'detail('+j+')')).join('')+'</div>':''}`)
 }
-let queue,personal
+let queue,personal,scheduled=false
 function reviewNow(list,custom=false){
  const x=notebook()
- queue=list||dueList().slice(0,20);personal=custom
+ queue=list||dueList();personal=custom;scheduled=!list&&queue.length>0
  if(!queue.length)queue=shuffle(words.flatMap((w,i)=>w[3]===level&&!x.items[i]?[i]:[])).slice(0,Math.min(10,profileData().target||10))
  if(!queue.length)return popup('Всё повторено' ,'Следующая тренировка появится, когда подойдёт срок.')
  touchClock();reviewCard()
@@ -65,15 +65,18 @@ function intervals(i){
 function reviewCard(show=false){
  if(!queue.length)return popup('Готово','<h2 class="complete">Практика завершена</h2>'+primary('Закончить','studio.close()'))
  const i=queue[0],[h,p,r]=personal?notebook().cards[i]:words[i]
- popup('Осталось · '+queue.length,`<div class="center stack"><strong class="han">${esc(h)}</strong>${personal?'':speaker(i)}
+ popup('Осталось · '+queue.length,`<div class="center stack" ${scheduled?'data-scheduled':''}><strong class="han">${esc(h)}</strong>${personal?'':speaker(i)}
  ${show?'<p>'+esc(p)+'</p><b>'+esc(r)+'</b>':primary('Показать ответ','reviewCard(true)')}</div>`+
- (show?(personal?primary('Дальше','queue.shift();reviewCard()'):'<div class="ratings">'+intervals(i).map((n,j)=>button(['Не помню','Сложно','Помню','Легко'][j]+'<small>'+(j?n+' дн.':'10 мин')+'</small>','rateWord('+j+')')).join('')+'</div>'):''))
+ (show?(personal?primary('Дальше','queue.shift();reviewCard()'):'<div class="ratings">'+intervals(i).map((n,j)=>button(['Снова','Трудно','Помню','Легко'][j]+'<small>'+(j?n+' дн.':'10 мин')+'</small>','rateWord('+j+')')).join('')+'</div>'):''))
 }
 function rateWord(j){
  const i=queue.shift();undo=null
  recordWord(i,j>0,'review',intervals(i)[j]);markActivity(j>0,false)
  if(j)db.known[i]=true;else{delete db.known[i];db.errors[i]=(db.errors[i]||0)+1}
- save();reviewCard()
+ save();
+ if(scheduled)queue=dueList()
+ if(view===0||view===3)render()
+ reviewCard()
 }
 let exam
 function examMenu(){
@@ -153,6 +156,13 @@ function backup(){
  a.href=URL.createObjectURL(new Blob([JSON.stringify({version:2,known:db.known,stars:db.stars,errors:db.errors,sets:db.sets,practice:notebook()})],{type:'application/json'}))
  a.download='JadeHSK-'+localDay()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
+function chooseBackup(input){
+ const file=input.files[0]
+ if(!file)return
+ document.querySelector('#fileName').textContent=file.name
+ input.value=''
+ restore(file)
+}
 async function restore(file){
  if(!file)return
  try{
@@ -169,11 +179,11 @@ async function restore(file){
   })
   db.sets=setsOf(db.sets,sets)
   x.cards=[...new Set([...x.cards,...p.cards].map(c=>JSON.stringify(c)))].map(c=>JSON.parse(c))
-  persist();save();render();warn('Данные добавлены')
+  persist();save();warn('Данные добавлены')
  }catch{warn('Не удалось прочитать копию JadeHSK 2.0')}
 }
 function toolsPanel(){
- return '<section class="stack"><h2>JadeHSK 2.0</h2>'+button('Скачать для офлайн-занятий','offline(this)','soft')+'<small>Около 26 МБ с голосом Huayan и письмом. На iPhone открой в Safari → Поделиться → На экран «Домой». Загрузи курс в установленном приложении.</small><h2>Копия слов и наборов</h2><small>Знакомые слова, избранное, ошибки, интервалы, наборы и свои карточки. Без данных входа.</small>'+button('Скачать копию','backup()')+'<label>Восстановить<input type="file" accept=".json" onchange="restore(this.files[0])"></label><details><summary>Как хранятся данные</summary><p>Гостевые занятия, дневник 2.0, свои карточки и интервалы хранятся в этом браузере. При входе в Supabase отправляются профиль, счётчики активности, знакомые слова, ошибки, избранное, наборы и недавние уроки. Вход через Google может открыть основную версию. Вернись в 2.0 и обнови страницу. Без сети доступен гостевой режим. Для удаления облачных данных обратись к владельцу проекта.</p></details></section>'
+ return '<section class="stack"><h2>JadeHSK 2.0</h2>'+button('Скачать для офлайн-занятий','offline(this)','soft')+'<small>Около 26 МБ с голосом Huayan и письмом. На iPhone открой в Safari → Поделиться → На экран «Домой». Загрузи курс в установленном приложении.</small><h2>Копия слов и наборов</h2><small>Знакомые слова, избранное, ошибки, интервалы, наборы и свои карточки. Без данных входа.</small>'+button('Скачать копию','backup()')+'<div class="stack"><b>Восстановить из копии</b><div class="fileRow"><label class="filePick">Выбрать файл<input type="file" accept=".json,application/json" onchange="chooseBackup(this)"></label><small id="fileName" role="status">Файл не выбран</small></div></div><details><summary>Как хранятся данные</summary><p>Гостевые занятия, дневник 2.0, свои карточки и интервалы хранятся в этом браузере. При входе в Supabase отправляются профиль, счётчики активности, знакомые слова, ошибки, избранное, наборы и недавние уроки. Вход через Google может открыть основную версию. Вернись в 2.0 и обнови страницу. Без сети доступен гостевой режим. Для удаления облачных данных обратись к владельцу проекта.</p></details></section>'
 }
 async function offline(b){
  b.disabled=true
@@ -188,10 +198,23 @@ async function offline(b){
 function initStudio(){
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
  setInterval(()=>{
-  if(view===0&&!studio.open&&!document.hidden){
+  if(document.hidden||board.open)return
+  if(studio.open){
+   if(scheduled&&studio.querySelector('[data-scheduled]')){
+    const due=dueList()
+    if(due.length!==queue.length){
+     const existing=new Set(queue)
+     queue.push(...due.filter(i=>!existing.has(i)))
+     studio.querySelector('h2').textContent='Осталось · '+queue.length
+    }
+   }
+   return
+  }
+  if(view===3&&document.querySelector('.reviewTabs button')?.textContent!=='К повторению · '+dueList().length)render()
+  if(view===0){
    const el=document.querySelector('.plan')
    if(el&&!el.contains(document.activeElement))el.outerHTML=todayPanel()
   }
- },60000)
+ },10000)
  readShare();window.addEventListener('hashchange',readShare)
 }

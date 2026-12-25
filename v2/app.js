@@ -368,8 +368,8 @@ function reviewRow(i){
  const hint=answer==="Ещё учу"?'<em>Ещё учу</em>':answer?'Твой ответ · <b>'+esc(answer)+'</b>':"";
  return `<div class="reviewRow"><strong lang="zh-Hans">${esc(h)}</strong>
  <div><b>${esc(p)}</b><div>${esc(r)}</div><small>${hint}</small>
- <details><summary>Подробнее · ${db.errors[i]}</summary>
- <small>Ошибок за всё время · ${db.errors[i]}${db.mixups[i]?wrongAnswer(i):""}</small>
+ <details><summary>Подробнее · ${db.errors[i]||0}</summary>
+ <small>Ошибок за всё время · ${db.errors[i]||0}${db.mixups[i]?wrongAnswer(i):""}</small>
  ${button("Писать","openWriting(["+i+"])","plain")}${button(db.stars[i]?"★ Убрать":"☆ В избранное","star("+i+")","plain")}</details></div>${speaker(i,true)}</div>`
 }
 const names=["Главная","Наборы","Словарь","Повторить","Профиль"];
@@ -709,7 +709,7 @@ let lastPairs=[];function match(pairPool){lastPairs=pairPool;
 function wordList(a){
  return a.map(i=>{const [h,p,r]=words[i];return '<div class="word"><div><button class="entry" onclick="detail('+i+')">'+esc(h)+'</button>　'+esc(p)+'<small>'+(view===2&&!dictLevel?'<span class="hskTag">HSK '+words[i][3]+'</span>':"")+esc(r)+((view===3||view===7)?wrongAnswer(i):"")+(db.errors[i]?" · Ошибок за всё время — "+db.errors[i]:"")+'</small></div>'+button("Писать","openWriting(["+i+"])","plain")+speaker(i,true)+button(db.stars[i]?"★":"☆","star("+i+")","plain")+'</div>'}).join("")
 }
-const mistakes=()=>Object.keys(db.errors).map(Number).filter(i=>!db.known[i]).sort((a,b)=>db.errors[b]-db.errors[a]);
+const errorWords=()=>Object.keys(db.errors).map(Number).sort((a,b)=>db.errors[b]-db.errors[a]);
 const norm=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 let dictLevel=0;
 function dictionaryFilters(){
@@ -874,7 +874,12 @@ function listen(s){return s.phase===3 || (s.phase<3 && s.face===3)}
 function reveal(){const s=db.session;if(s.phase>=3)return;s.reveal=!s.reveal;save();render()}
 function pick(index){
  const s=db.session;if(s.answer!==null)return;
- stopSound();s.answer=index;save();render()
+ stopSound();
+ undo=JSON.stringify(db);
+ s.answer=index;
+ scoreAnswer(s,index===s.solution);
+ s.reveal=true;
+ save();render()
 }
 function backOne(){if(undo){undoWord();undoActivity();const stars=db.stars;const preferences={stars,skin:db.skin,theme:db.theme,accent:db.accent,rate:db.rate,voice:db.voice,face:db.face,sets:db.sets};db=Object.assign(JSON.parse(undo),preferences);undo=null;go(6)}}
 const starterExamples={
@@ -913,14 +918,13 @@ function hint(){db.session.hint=!db.session.hint;render()}
 function mix(){const s=db.session;s.queue.splice(s.pos,s.queue.length,...shuffle(s.queue.slice(s.pos)));prepare();save();render()}
 let errorHistory=false;
 function errorsPage(){
- const all=Object.keys(db.errors).map(Number).sort((a,b)=>db.errors[b]-db.errors[a]);
- const active=mistakes(),items=errorHistory?all:active;
- return inkHeader()+'<div class="reviewTitle"><h1>Слова для повторения</h1><p>Здесь слова, в которых ты ошибся или выбрал «Ещё учу».</p></div><div class="reviewTabs">'+
- button("Повторить · "+active.length,"errorHistory=false;render()",errorHistory?"":"active")+
+ const all=errorWords(),active=dueList(),items=errorHistory?all:active;
+ return inkHeader()+'<div class="reviewTitle"><h1>Слова для повторения</h1><p>В очереди — слова, которые пора повторить. В истории — все слова с ошибками.</p></div><div class="reviewTabs">'+
+ button("К повторению · "+active.length,"errorHistory=false;render()",errorHistory?"":"active")+
  button("История · "+all.length,"errorHistory=true;render()",errorHistory?"active":"")+
- '</div>'+(items.length?primary("Повторить "+wordCount(items.length)+" →","start(2,"+(errorHistory?"Object.keys(db.errors).map(Number)":"mistakes()")+",'Сложные слова')")+
+ '</div>'+(items.length?primary("Повторить "+wordCount(items.length)+" →",errorHistory?"reviewNow(errorWords())":"reviewNow()")+
  '<div class="reviewList">'+items.map(reviewRow).join("")+'</div>':
- '<section>'+(all.length?"Сложные слова повторены. Все ответы доступны в истории.":"После первой ошибки здесь появится слово для повторения.")+'</section>')
+ '<section>'+(errorHistory?"Ошибок пока нет.":"Сейчас нет слов к повторению. Новые появятся по расписанию.")+'</section>')
 }
 function stage(s){
  if(s.mode!==0)return "";
@@ -1040,13 +1044,8 @@ function swipeAnswer(ok,dx=0){
   {transform:"translateY(0) scale(1)",opacity:1}
  ],{duration:265,easing:"cubic-bezier(.2,.8,.25,1)"})
 }
-function grade(ok){
- const s=db.session,i=s.queue[s.pos];
- if(s.phase>=3){
-  if(s.answer===null)return;
-  ok=s.answer===s.solution
- }
- undo=JSON.stringify(db);
+function scoreAnswer(s,ok){
+ const i=s.queue[s.pos];
  recordWord(i,ok,s.phase);
  markActivity(ok,s.phase>=3);
  s.answers++;
@@ -1068,6 +1067,15 @@ function grade(ok){
   }
   s.wrong.push(i);
   if(!s.bad.includes(i))s.bad.push(i)
+ }
+}
+function grade(ok){
+ const s=db.session;
+ if(s.phase>=3&&s.answer===null)return;
+ // Earlier versions stored the selection before revealing and scoring it.
+ if(s.phase<3||!s.reveal){
+  undo=JSON.stringify(db);
+  scoreAnswer(s,s.phase<3?ok:s.answer===s.solution)
  }
  s.pos++;
  if(s.pos>=s.queue.length){
@@ -1092,6 +1100,7 @@ function result(){
  (s.bad.length?'<h2>Где были ошибки</h2><section>'+wordList(s.bad)+'</section>':"")
 }
 function go(v){
+ if(v===3&&view!==6)errorHistory=false;
  ++revision;
  if(view===6&&db.session?.since){
   db.session.elapsed=(db.session.elapsed||0)+Date.now()-db.session.since;
