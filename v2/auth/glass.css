@@ -79,3 +79,6 @@ body.lake,dialog.lake[open]{
 @keyframes glow{to{opacity:.08;transform:translateY(3px)}}
 @media(max-width:760px){.lake .gleam{mask-image:radial-gradient(ellipse 8% 85% at 67% 50%,black,transparent)}}
 @media(prefers-reduced-motion:reduce){.lake .gleam,.lake .haze{animation:none}}
+.lake #yandex[hidden]{display:none}
+.lake #yandex{margin-top:12px;background:#151515;color:white}
+#yandex span{background:#fc3f1d;color:white;border-radius:50%;width:22px;font:700 17px/22px Arial}
