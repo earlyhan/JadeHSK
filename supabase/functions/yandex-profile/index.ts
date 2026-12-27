@@ -2,8 +2,7 @@
 Deno.serve(async (request: Request) => {
   const reject = (status: number) => new Response(null, {status})
   if (request.method !== 'GET') return reject(405)
-  const client = Deno.env.get('YANDEX_CLIENT_ID')
-  if (!client) return reject(503)
+  const client = Deno.env.get('YANDEX_CLIENT_ID') || '58c1d3a077ed48a28dde08f77dff7678'
   const token = /^Bearer ([^\s]+)$/i.exec(request.headers.get('authorization') || '')?.[1]
   if (!token) return reject(401)
   try {

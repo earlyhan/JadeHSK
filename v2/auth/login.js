@@ -1,6 +1,5 @@
 const yandex=document.querySelector('#yandex')
-// Enable after the provider and profile endpoint have been verified.
-const yandexEnabled=false
+const yandexEnabled=true
 const notice=document.querySelector('#notice')
 const mail=document.querySelector('#mail')
 const google=document.querySelector('#google')
