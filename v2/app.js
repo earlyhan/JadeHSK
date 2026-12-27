@@ -36,7 +36,7 @@ async function readPack(id,label,valid,use,fail){
  }catch(e){packs.delete(file);if(valid())fail(e)}
 }
 // Only the public project URL and publishable key belong here.
-const cloudConfig={url:"https://rhjzauxyvmyhhhcvumsb.supabase.co",publishableKey:"sb_publishable_Pn2Uz25j4Oze-AJOuyWsng_0w0xLW8-",google:true};
+
 const defaults=JSON.stringify(db);
 let cloud=null,account=null,syncMessage="",saveTimer;
 const profileKey=id=>key+".profile."+id;
@@ -163,18 +163,12 @@ function accountUI(){
  if(!cloudConfig.url)return "";
  if(!cloud)return '<small>Подключаем вход… Можно заниматься без регистрации.</small>';
  if(!account)return '<section class="stack"><h2>Вход в JadeHSK</h2><small>Без входа прогресс остаётся в браузере. После входа Supabase хранит адрес почты, изученные слова, избранное, счётчики ошибок, наборы, недавние уроки, никнейм, выбор аватара, цель и активность. На устройстве остаётся копия профиля даже после выхода. Для входа по почте открой ссылку на этом устройстве в том же браузере.</small>'+
- (cloudConfig.google?button("Войти через Google","login()","soft"):"")+
- '<form class="row" onsubmit="event.preventDefault();login(this.elements.email.value.trim())"><input name="email" type="email" autocomplete="email" placeholder="Электронная почта" aria-label="Электронная почта" required><button class="primary">Получить ссылку</button></form></section>';
+ button("Войти или зарегистрироваться","openLogin()","soft")+'</section>';
  return '<section class="stack"><h2>Аккаунт</h2><b style="overflow-wrap:anywhere">'+esc(account.email)+'</b><small>Между устройствами сохраняются изученные слова, избранное, наборы, недавние уроки, количество ошибок, профиль и календарь. Раунды остаются на устройстве.</small><small id="syncState" role="status">'+esc(syncMessage)+'</small><div class="row">'+button("Перенести гостевой прогресс","importGuest()","soft")+button("Выйти из аккаунта","logout()","plain")+'</div></section>'
 }
-async function login(email){
- const redirect="https://earlyhan.github.io/JadeHSK/";
- try{
-  const {error}=email?await cloud.auth.signInWithOtp({email,options:{emailRedirectTo:redirect}}):
-   await cloud.auth.signInWithOAuth({provider:"google",options:{redirectTo:redirect}});
-  if(error)throw error;
-  if(email)warn("Проверь почту и открой ссылку в этом браузере.")
- }catch{warn("Вход не удался. Проверь адрес и попробуй позже.")}
+function openLogin(){
+ if(!navigator.onLine)return warn("Для входа нужен интернет.")
+ location.assign("auth/")
 }
 function syncStatus(text){
  syncMessage=text;
@@ -252,6 +246,7 @@ async function logout(){
 async function activate(user){
  if(!user){
   if(account)location.reload();
+  else if(authReturn)warn("Ссылка недействительна. Повтори вход в том же браузере.");
   else if(view===4)render();
   return
  }
@@ -288,7 +283,8 @@ async function activate(user){
   if(needsLibraryUpload)account.dirty=true;
   account.saved=JSON.stringify(snapshot);
   syncStatus(conflict?"Объединяем изменения":version?"Прогресс загружен":"Новый аккаунт · можно перенести гостевой прогресс");
-  undo=null;selection=[];query="";starOnly=false;roundOrigin=null;go(view===4?4:view===8||!cached||authReturn?8:0)
+  undo=null;selection=[];query="";starOnly=false;roundOrigin=null;go(view===4?4:view===8||!cached||authReturn?8:0);
+  if(authReturn&&!version&&!cached)welcome()
  }catch{warn("Не удалось открыть аккаунт. Гостевые данные сохранены.")}
 }
 const authReturn=new URLSearchParams(location.search).has("code");
@@ -299,7 +295,7 @@ function connectCloud(){
  script.integrity="sha384-8XssUxtqPx0hPSfYMU/HY5Heb2jR2yhWxwJGP67o6UoJUfeQNiEVxgQ63sSq6w/k";
  script.onerror=()=>{cloudConfig.url="";if(view===4)render();warn("Вход недоступен. Можно заниматься без регистрации.")};
  script.onload=()=>{
-  cloud=window.supabase.createClient(cloudConfig.url,cloudConfig.publishableKey,{auth:{flowType:"pkce",storageKey:"jadehsk-auth"}});
+  cloud=jadeClient();
   cloud.auth.onAuthStateChange((event,session)=>{
    if(["INITIAL_SESSION","SIGNED_IN","SIGNED_OUT"].includes(event))setTimeout(()=>activate(session?.user),0)
   });
@@ -1157,7 +1153,7 @@ function profilePage(){
  }).join("");
  const badges=[[known>=1,"初","Первое слово"],[known>=50,"学","50 слов"],[streak>=7,"日","7 дней подряд"]];
  return `<div class="bar"><h1>Профиль</h1>${button(icon("settings")+" Настройки","go(4)","soft")}</div>
- ${account?'<div class="bar"><small id="syncState" role="status">'+esc(syncMessage)+'</small>'+button("Обновить","refreshProfile()","plain")+'</div>':'<div class="bar"><small>Гостевой профиль · на этом устройстве</small>'+button("Войти","go(4)","soft")+'</div>'}
+ ${account?'<div class="bar"><small id="syncState" role="status">'+esc(syncMessage)+'</small>'+button("Обновить","refreshProfile()","plain")+'</div>':'<div class="bar"><small>Гостевой профиль · на этом устройстве</small>'+button("Войти","openLogin()","soft")+'</div>'}
  <div class="profileGrid"><section class="identity stack">
  <div class="row"><span class="portrait">${face}</span><div class="personal"><small>${account?"JadeHSK · Аккаунт":"На этом устройстве"}</small><h2>${esc(nick)}</h2></div></div>
  <details><summary>Изменить профиль</summary><form class="stack" onsubmit="event.preventDefault();editProfile(this)">

@@ -1,0 +1,81 @@
+@font-face{font-family:Manrope;src:url(../assets/manrope.woff);font-weight:200 800;font-display:swap}
+.lake{
+ --text:#10271f;--glass:#fff9edf0;--accent:#005542;--label:white;
+ --edge:#15382970;--field:#fff5;color-scheme:light;
+ color:var(--text);font:500 16px/1.45 Manrope,Arial,sans-serif;
+ background:#eeeadd;margin:0;padding:0;isolation:isolate
+}
+.lake.night{
+ --text:#fffdf6;--glass:#0b3736ee;--accent:#adf7d1;--label:#083a30;
+ --edge:#e0fff8a8;--field:#08262442;color-scheme:dark;background:#092e29
+}
+dialog.lake{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0}
+body.lake,dialog.lake[open]{
+ display:flex;box-sizing:border-box;min-height:100vh;min-height:100svh;
+ padding:66px 10vw 48px 16px;overflow:auto
+}
+.lake::before,.lake::after{
+ content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+ background:url(lake.webp) 20% top / max(100vw,301vh) 200.6% no-repeat
+}
+.lake::after{background-position:20% bottom;opacity:0;transition:opacity 1s}
+.lake.night::after{opacity:1}
+.lake .pane,.lake .switch-light{
+ background:var(--glass);border:1px solid #ffffffba;
+ box-shadow:inset 0 1px 5px #fff4,0 16px 55px #041f2529;
+ transition:background .6s,color .6s
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .lake .pane,.lake .switch-light{background:color-mix(in srgb,var(--glass) 81%,transparent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+}
+.lake .pane{
+ width:min(440px,100%);box-sizing:border-box;margin:auto 0 auto auto;
+ padding:clamp(22px,4vw,48px);text-align:center;border-radius:34px;
+ animation:arrive .55s both
+}
+.lake .seal{display:flex;align-items:center;justify-content:center;gap:12px;font-size:clamp(32px,4vw,43px);font-weight:800;letter-spacing:-.055em}
+.seal img{width:1em}
+.lake h1,.lake h2{font:800 clamp(22px,3vw,28px)/1.2 Manrope,Arial,sans-serif;letter-spacing:-.035em;margin:19px 0 26px;color:inherit}
+.lake :is(input,button,select){
+ box-sizing:border-box;width:100%;min-height:50px;border-radius:13px;
+ background:var(--field);color:inherit;border:1px solid var(--edge);
+ font:inherit;padding:12px 14px
+}
+.lake input::placeholder{color:inherit;opacity:.76}
+.lake button{display:flex;justify-content:center;align-items:center;gap:10px;font-weight:800;cursor:pointer}
+.lake button:disabled{opacity:.55}
+.lake button:hover{filter:brightness(1.09)}
+.lake .next{background:var(--accent);color:var(--label);border:0}
+.lake .switch-light{position:absolute;right:18px;top:14px;width:44px;min-height:44px;height:44px;font:26px Arial;border-radius:50%}
+.lake form{display:grid;gap:16px}
+.lake .or{display:flex;align-items:center;gap:14px;margin:17px 0;font-size:14px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--edge)}
+.lake p{font-size:13px;margin:15px 0}
+.lake a,.lake .skip{font-weight:700;color:inherit;text-underline-offset:4px}
+.lake .skip{border:0;background:none;text-decoration:underline}
+.lake label{display:grid;gap:5px;text-align:left}
+@media(max-width:760px){
+ body.lake,dialog.lake[open]{padding:70px 16px 20px}
+ .lake .pane{margin:auto;border-radius:26px}
+ .lake::before,.lake::after{background-position-x:21%}
+ .lake .seal{font-size:30px}
+ .lake h1{margin:12px 0 18px}
+ .lake .or{margin:12px 0}
+}
+@keyframes arrive{from{opacity:0;transform:translateY(12px)}}
+@media(prefers-reduced-motion:reduce){.lake *,.lake::after{animation:none!important;transition:none!important}}
+.lake .haze,.lake .gleam{position:fixed;pointer-events:none;z-index:-1}
+.lake .haze{
+ inset:52% 0 25%;background:radial-gradient(ellipse,#fff9 0%,transparent 66%);
+ opacity:.22;animation:mist 21s infinite alternate ease-in-out
+}
+.lake .gleam{
+ inset:84% 0 0;
+ background:repeating-linear-gradient(178deg,transparent 0 6px,#ffeba1a8 7px,transparent 9px);
+ mask-image:radial-gradient(ellipse 8% 85% at 37% 50%,black,transparent);
+ opacity:.32;animation:glow 3s infinite alternate ease-in-out
+}
+@keyframes mist{from{transform:translateX(-22%)}to{transform:translateX(15%)}}
+@keyframes glow{to{opacity:.08;transform:translateY(3px)}}
+@media(max-width:760px){.lake .gleam{mask-image:radial-gradient(ellipse 8% 85% at 67% 50%,black,transparent)}}
+@media(prefers-reduced-motion:reduce){.lake .gleam,.lake .haze{animation:none}}

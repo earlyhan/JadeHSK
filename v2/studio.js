@@ -46,7 +46,7 @@ function detail(i){
  const [h,p,r,l]=words[i],v=notebook().items[i],example=examples[h]||starterExamples[h]
  const related=words.flatMap(([t],j)=>j!==i&&t.includes(h)?[j]:[]).slice(0,5)
  popup('HSK '+l,`<div class="center stack"><strong class="han">${esc(h)}</strong>${tones(i)}<b>${esc(r)}</b>${speaker(i)}${example?'<p>'+esc(example)+'</p>':''}</div>
- <small>${v?'Верно · '+v.right+' / '+v.total+' · Повторить '+new Date(v.due).toLocaleString('ru'):db.known[i]?'Знакомое слово':'Пока нет ответов в 2.0'}</small>
+ <small>${v?'Верно · '+v.right+' / '+v.total+' · Повторить '+new Date(v.due).toLocaleString('ru'):db.known[i]?'Знакомое слово':'Пока нет ответов в бете'}</small>
  <div class="row">${button('Прописать','studio.close();openWriting(['+i+'])')}${button('Повторить','reviewNow(['+i+'])','primary')}</div>
  ${related.length?'<small>Слова с '+esc(h)+'</small><div class="row">'+related.map(j=>button(esc(words[j][0]),'detail('+j+')')).join('')+'</div>':''}`)
 }
@@ -124,7 +124,7 @@ function analyticsPanel(){
  const hard=Object.keys(db.errors).filter(i=>words[i]).sort((a,b)=>db.errors[b]-db.errors[a]).slice(0,5)
  return `<section class="stack"><h2>Дневник практики</h2><small>Ответы за неделю / месяц / год</small><b>${totals.join('　/　')}</b>
  ${estimate?'<small>До HSK '+db.goal+' около '+estimate+' дн. при темпе '+firsts+' новых слов за неделю</small>':''}
- <small>На устройстве в 2.0 · около ${Math.round(x.seconds/60)} мин</small>
+ <small>На устройстве в бете · около ${Math.round(x.seconds/60)} мин</small>
  ${Object.entries(x.modes).map(([m,[n,k]])=>n?'<div class="bar">'+(modes[m]||'Повторение')+'<b>'+k+' / '+n+' · '+Math.round(k*100/n)+'%</b></div>':'').join('')}
  ${hard.length?'<small>Частые ошибки</small><div class="row">'+hard.map(i=>button(esc(words[i][0]),'detail('+i+')')).join('')+'</div>':''}
  ${x.tests.slice(0,3).map(([l,k,t])=>'<small>'+new Date(t).toLocaleDateString('ru')+' · HSK '+l+' · '+k+' / 20</small>').join('')}</section>`
@@ -186,10 +186,10 @@ async function restore(file){
   db.sets=setsOf(db.sets,sets)
   x.cards=[...new Set([...x.cards,...p.cards].map(c=>JSON.stringify(c)))].map(c=>JSON.parse(c))
   persist();save();warn('Данные добавлены')
- }catch{warn('Не удалось прочитать копию JadeHSK 2.0')}
+ }catch{warn('Не удалось прочитать копию JadeHSK 2.1')}
 }
 function toolsPanel(){
- return '<section class="stack"><h2>JadeHSK 2.0</h2><small>Бета · сборка 04</small>'+button('Скачать для офлайн-занятий','offline(this)','soft')+'<small>Около 26 МБ с голосом Huayan и письмом. На iPhone открой в Safari → Поделиться → На экран «Домой». Загрузи курс в установленном приложении.</small><h2>Копия слов и наборов</h2><small>Знакомые слова, избранное, ошибки, интервалы, наборы и свои карточки. Без данных входа.</small>'+button('Скачать копию','backup()')+'<div class="stack"><b>Восстановить из копии</b><div class="fileRow"><button type="button" class="filePick" onclick="this.nextElementSibling.click()" aria-describedby="fileName">Выбрать файл</button><input hidden type="file" accept=".json,application/json" onchange="chooseBackup(this)"><small id="fileName" role="status">Файл не выбран</small></div></div><details><summary>Как хранятся данные</summary><p>Гостевые занятия, дневник 2.0, свои карточки и интервалы хранятся в этом браузере. При входе в Supabase отправляются профиль, счётчики активности, знакомые слова, ошибки, избранное, наборы и недавние уроки. Вход через Google может открыть основную версию. Вернись в 2.0 и обнови страницу. Без сети доступен гостевой режим. Для удаления облачных данных обратись к владельцу проекта.</p></details></section>'
+ return '<section class="stack"><h2>JadeHSK 2.1</h2><small>Бета · сборка 05</small>'+button('Скачать для офлайн-занятий','offline(this)','soft')+'<small>Около 26 МБ с голосом Huayan и письмом. На iPhone открой в Safari → Поделиться → На экран «Домой». Загрузи курс в установленном приложении.</small><h2>Копия слов и наборов</h2><small>Знакомые слова, избранное, ошибки, интервалы, наборы и свои карточки. Без данных входа.</small>'+button('Скачать копию','backup()')+'<div class="stack"><b>Восстановить из копии</b><div class="fileRow"><button type="button" class="filePick" onclick="this.nextElementSibling.click()" aria-describedby="fileName">Выбрать файл</button><input hidden type="file" accept=".json,application/json" onchange="chooseBackup(this)"><small id="fileName" role="status">Файл не выбран</small></div></div><details><summary>Как хранятся данные</summary><p>Гостевые занятия, дневник 2.0, свои карточки и интервалы хранятся в этом браузере. При входе в Supabase отправляются профиль, счётчики активности, знакомые слова, ошибки, избранное, наборы и недавние уроки. Вход через Google может открыть основную версию. Вернись в бете и обнови страницу. Без сети доступен гостевой режим. Для удаления облачных данных обратись к владельцу проекта.</p></details></section>'
 }
 async function offline(b){
  b.disabled=true
