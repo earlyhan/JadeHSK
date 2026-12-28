@@ -2,6 +2,23 @@ const cloudConfig={url:"https://rhjzauxyvmyhhhcvumsb.supabase.co",publishableKey
 function jadeClient(){
  return window.supabase.createClient(cloudConfig.url,cloudConfig.publishableKey,{auth:{flowType:"pkce",storageKey:"jadehsk-auth"}})
 }
+// Keep the device preference available before the profile loads.
+const themeKey="jade.preview.2.theme"
+let jadeTheme
+try{
+ jadeTheme=localStorage.getItem(themeKey)
+ if(!jadeTheme){
+  const id=JSON.parse(localStorage.getItem("jadehsk-auth"))?.user?.id
+  const cached=JSON.parse(localStorage.getItem(id?"jade.preview.2.profile."+id:"jade.preview.2"))
+  jadeTheme=(id?cached?.db:cached)?.theme
+ }
+}catch{}
+if(jadeTheme!=="dark")jadeTheme="light"
+function chooseTheme(value){
+ jadeTheme=value==="dark"?"dark":"light"
+ try{localStorage.setItem(themeKey,jadeTheme)}catch{}
+ if(typeof applyTheme==="function")applyTheme()
+}
 function lightScene(root){
  for(const name of ["haze","gleam"]){
   const layer=document.createElement("span")
@@ -10,18 +27,14 @@ function lightScene(root){
   root.prepend(layer)
  }
  const toggle=root.querySelector('.switch-light')
- let manual=false
  function paint(night){
   root.classList.toggle('night',night)
   toggle.textContent=night?'☀':'☾'
   toggle.setAttribute('aria-label',night?'Включить день':'Включить ночь')
  }
- function auto(){
-  const hour=new Date().getHours()
-  if(!manual)paint(hour<7||hour>=19)
+ paint(jadeTheme==="dark")
+ toggle.onclick=()=>{
+  chooseTheme(root.classList.contains('night')?'light':'dark')
+  paint(jadeTheme==="dark")
  }
- toggle.onclick=()=>{manual=true;paint(!root.classList.contains('night'))}
- auto()
- const timer=setInterval(auto,30000)
- root.addEventListener('close',()=>clearInterval(timer),{once:true})
 }
