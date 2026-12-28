@@ -1,4 +1,4 @@
-const version='jade2-05',core=['./','auth/config.js','auth/welcome.js','auth/glass.css','index.html','manifest.webmanifest','jade.css','studio.css?v=05','app.js?v=05','studio.js?v=05','writer.js','data/course.js',...['192.png','512.png','apple-touch-icon.png','jade.svg','seasons.webp','cranes.webp','brush.woff','manrope.woff'].map(n=>'assets/'+n)]
+const version='jade2-06',core=['./','auth/config.js','auth/welcome.js','auth/glass.css','index.html','manifest.webmanifest','jade.css','studio.css?v=06','app.js?v=06','studio.js?v=06','writer.js','data/course.js',...['192.png','512.png','apple-touch-icon.png','jade.svg','day.webp','night.webp','seasons.webp','cranes.webp','brush.woff','manrope.woff'].map(n=>'assets/'+n)]
 const extra=['data/strokes.json',...Array.from({length:41},(_,i)=>'data/audio'+i+'.json')]
 // Keep the already downloaded recordings and strokes from the first beta.
 const mediaCache='jade2-01'

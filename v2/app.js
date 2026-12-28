@@ -1171,14 +1171,40 @@ function profilePage(){
  ${analyticsPanel()}<section class="stack"><h2>Достижения</h2><div class="row">${badges.map(([yes,ch,t])=>'<span class="award '+(yes?'earned':'')+'">'+ch+' · '+t+(yes?' ✓':'')+'</span>').join("")}</div>
  <small>${account?"Никнейм, выбор аватара, цель и календарь синхронизируются. Чтобы увидеть изменения с другого устройства, нажми «Обновить».":"Войди через настройки, чтобы сохранять профиль в облаке."}</small></section>`
 }
+function themeMode(){
+ return ["light","dark"].includes(db.theme)?db.theme:"auto"
+}
+let themeTimer;
+function applyTheme(){
+ clearTimeout(themeTimer);
+ const now=new Date(),hour=now.getHours(),mode=themeMode();
+ const dark=mode==="dark"||mode==="auto"&&(hour<7||hour>=19);
+ document.body.classList.toggle("dark",dark);
+ document.querySelector('meta[name="theme-color"]').content=dark?"#102722":"#fff6e5";
+ if(mode==="auto"){
+  const next=new Date(now);
+  next.setHours(hour<7?7:hour<19?19:31,0,0,0);
+  themeTimer=setTimeout(applyTheme,next-now+50);
+ }
+}
+window.addEventListener("pageshow",applyTheme);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)applyTheme()});
+function appearancePanel(){
+ return `<section class="stack"><h2>Оформление</h2>
+ <div class="themeOptions" role="radiogroup" aria-label="Тема">
+ ${[["light","Светлая"],["dark","Тёмная"],["auto","По времени"]].map(([value,label])=>
+ `<label><input type="radio" name="appearance" value="${value}" ${themeMode()===value?"checked":""}
+ onchange="db.theme=this.value;applyTheme();save()"><span>${label}</span></label>`).join("")}
+ </div><small>По времени устройства — светлая с 07:00, тёмная с 19:00.</small></section>`
+}
 function settings(){
- return '<div class="bar"><h1>Настройки</h1>'+button("← Профиль","go(8)","plain")+'</div>'+accountUI()+toolsPanel()+'<section class="stack"><h2>Карточки</h2><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры там, где они есть</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цель HSK</h2><label>Уровень <select onchange="db.goal=Number(this.value);save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><small>JadeHSK by earlyhan</small><details><summary>О проекте и лицензии</summary><div id="credits"></div></details>'
+ return '<div class="bar"><h1>Настройки</h1>'+button("← Профиль","go(8)","plain")+'</div>'+appearancePanel()+accountUI()+toolsPanel()+'<section class="stack"><h2>Карточки</h2><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры там, где они есть</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цель HSK</h2><label>Уровень <select onchange="db.goal=Number(this.value);save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><small>JadeHSK by earlyhan</small><details><summary>О проекте и лицензии</summary><div id="credits"></div></details>'
 }
 function render(){
  document.body.dataset.page=view;
  touchClock();
  document.body.classList.toggle("inStudy",view===6);
- document.body.dataset.skin="4";
+ document.body.dataset.skin="4";applyTheme();
  nav.style.display=view===6?"none":"flex";main.className=view===6?"study":"";
  nav.innerHTML='<strong><span>玉</span> JadeHSK</strong>'+names.map((n,i)=>button(icon(navIcons[i])+n,"starOnly=false;go("+(i===4?8:i)+")",view===i||i===4&&view===8||i===0&&view===5?"active":"")).join("");
 
