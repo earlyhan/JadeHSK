@@ -356,6 +356,7 @@ body[data-skin="4"] .reviewTitle>*{max-width:56%}
 .reviewRow summary{font-size:12px;color:var(--muted);cursor:pointer;margin-top:5px}
 body[data-skin="4"][data-page="3"] main{max-width:880px}
 @media(min-width:881px){
+ nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding-block:6px 9px}
  .inkHeader{height:0;position:relative;z-index:1;top:24px}
  .inkHeader>:not(.daily){display:none}
  .daily{margin-right:12px}
