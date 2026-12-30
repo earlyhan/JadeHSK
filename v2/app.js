@@ -1187,7 +1187,42 @@ function appearancePanel(){
 function settings(){
  return '<div class="bar"><h1>Настройки</h1>'+button("← Профиль","go(8)","plain")+'</div>'+appearancePanel()+accountUI()+toolsPanel()+'<section class="stack"><h2>Карточки</h2><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры там, где они есть</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цель HSK</h2><label>Уровень <select onchange="db.goal=Number(this.value);save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><small>JadeHSK by earlyhan</small><details><summary>О проекте и лицензии</summary><div id="credits"></div></details>'
 }
+// Animate only screen changes. A sync or an answer can redraw the same screen.
+let pageMotion;
+function animateRoute(previous,fromLine){
+ const active=nav.querySelector("button.active");
+ let line;
+ if(active){
+  line=document.createElement("span");
+  line.className="routeLine";
+  line.setAttribute("aria-hidden","true");
+  active.append(line)
+ }
+ if(previous===String(view))return;
+ pageMotion?.cancel();
+ if(previous===undefined||quietMotion.matches||!main.animate)return;
+ const timing={duration:430,easing:"cubic-bezier(.22,1,.36,1)"};
+ if(view!==6){
+  const back=previous==="5"||previous==="4";
+  pageMotion=main.animate([
+   {opacity:.34,transform:"translateY("+(back?-15:18)+"px)"},
+   {opacity:1,transform:"none"}
+  ],timing)
+ }
+ if(!line||!fromLine?.width)return;
+ const to=line.getBoundingClientRect();
+ if(!to.width)return;
+ line.animate([
+  {transform:"translateX("+(fromLine.left-to.left)+"px) scaleX("+fromLine.width/to.width+")"},
+  {transform:"none"}
+ ],timing);
+ active.querySelector("svg")?.animate([
+  {transform:"scale(1)"},{transform:"scale(1.16)",offset:.25},{transform:"scale(1)"}
+ ],{duration:430,easing:"ease-out"})
+}
 function render(){
+ const previous=document.body.dataset.page;
+ const fromLine=nav.querySelector(".routeLine")?.getBoundingClientRect();
  document.body.dataset.page=view;
  touchClock();
  document.body.classList.toggle("inStudy",view===6);
@@ -1197,6 +1232,7 @@ function render(){
 
  main.innerHTML=[inkHome,library,()=>'<h1>Словарь</h1>'+dictionaryFilters()+'<input id="query" placeholder="Иероглиф, перевод или пиньинь" oninput="query=this.value;limit=60;search()"><label class="lesson-options"><input type="checkbox" '+(starOnly?"checked":"")+' onchange="starOnly=this.checked;limit=60;search()">Только избранное</label><section id="results"></section>',
  errorsPage,settings,setup,study,result,profilePage][view]();
+ animateRoute(previous,fromLine);
  if(view===0&&db.session)main.querySelector(".inkCopy button").classList.add("resume");
  if(playing)showPlaying(true);
  document.querySelectorAll(".favorite").forEach(b=>{b.title=b.textContent==="★"?"Убрать из избранного":"В избранное";b.setAttribute("aria-label",b.title)});

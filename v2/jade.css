@@ -280,7 +280,7 @@ body[data-skin="4"]:before{content:"";position:fixed;inset:0;pointer-events:none
 body[data-skin="4"] nav{background:var(--bg)}
 body[data-skin="4"] nav button{color:var(--ink);font-weight:500;min-width:0}
 body[data-skin="4"] nav button.active{background:none;font-weight:800;position:relative}
-body[data-skin="4"] nav button.active:after{content:"";height:3px;border-radius:4px;position:absolute;bottom:0;left:15%;right:15%;background:var(--jade)}
+body[data-skin="4"] nav button.active .routeLine{pointer-events:none;transform-origin:left center;height:3px;border-radius:4px;position:absolute;bottom:0;left:15%;right:15%;background:var(--jade)}
 body[data-skin="4"] nav strong span,.seal{width:41px;height:41px;background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCI+CiA8dGl0bGU+SmFkZUhTSyDCtyDnjok8L3RpdGxlPgogPHBhdGggZmlsbD0iI2E2MzcxZCIgZD0iTTE3IDFRNTMgMCA4NSAyUTk4IDIgOTkgMTdMOTggODRROTggOTggODIgOTlMMTUgOThRMiA5OCAxIDg0TDIgMTVRMiAyIDE3IDEiLz4KIDxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZjVkYiIgc3Ryb2tlLXdpZHRoPSIyLjYiIGQ9Ik0xOSA3UTU2IDUgODQgN1E5NCA3IDkzIDE5TDk0IDgyUTkzIDk0IDgyIDkzTDE2IDk0UTYgOTMgNyA4Mkw2IDIwUTcgNyAxOSA3WiIvPgogPHBhdGggZmlsbD0iI2ZmZjVkYiIgZD0iTTIxIDI1UTQ2IDI1IDcxIDIwUTc2IDE5IDgwIDI1UTgxIDI5IDczIDI5TDU0IDMxTDUzIDQ1TDY3IDQzUTc0IDQyIDc1IDQ5UTc1IDUxIDY3IDUxTDUzIDUyTDUyIDcxUTY3IDcwIDc2IDY4UTgzIDY4IDg1IDc2UTg1IDc5IDc0IDc4UTQ1IDc3IDI1IDgxUTE4IDgyIDE1IDczTDQzIDcyTDQzIDUzTDMwIDU1UTI1IDU1IDIzIDQ4TDQzIDQ2TDQyIDMyTDI5IDMzUTI0IDMzIDIxIDI1TTYxIDU2UTc0IDU2IDc0IDY0UTcyIDcwIDY2IDY2TDYwIDU5WiIvPgo8L3N2Zz4K) center/contain no-repeat;color:transparent;font-size:0;transform:rotate(-2deg)}
 body[data-skin="4"] .primary{border-radius:28px}
 .looks{grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}
@@ -588,3 +588,11 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 */
+
+@media(prefers-reduced-motion:no-preference){
+ button:enabled:active:not(.favorite):not(#flash){scale:.94;transition-duration:.12s}
+ nav button svg{transition:scale .18s ease-out}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ nav button:hover svg{scale:1.08}
+}
