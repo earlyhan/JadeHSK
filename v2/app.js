@@ -392,6 +392,7 @@ function chooseLesson(k){
  showLessons()
 }
 function changeLevel(n){
+ const direction=n<level?1:-1;
  level=n;
  document.querySelector('.plan').outerHTML=todayPanel();
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -400,6 +401,13 @@ function changeLevel(n){
  document.querySelector("#lessonSearch").value="";
  document.querySelector(".lookup").hidden=true;
  showLessons()
+ const catalog=main.querySelector("#catalog");
+ if(!quietMotion.matches&&catalog.animate){
+  catalog.getAnimations().forEach(a=>a.cancel());
+  catalog.animate([{opacity:.12,transform:"translateX("+direction*18+"px)"},{opacity:1,transform:"none"}],
+   {duration:450,easing:"cubic-bezier(.22,1,.36,1)"});
+  observeHome(catalog)
+ }
 }
 function lessonCard(k,multi=false,recent=false){
  const a=ids(k),n=count(a),checked=multi&&basket.includes(k);
@@ -410,6 +418,7 @@ function lessonCard(k,multi=false,recent=false){
  <span class="lessonFoot">${progress(n,a.length)}<small>${Math.round(n*100/a.length)}%</small></span></button>`
 }
 function showLessons(){
+ if(homeObserver)main.querySelectorAll(".lesson").forEach(el=>homeObserver.unobserve(el));
  document.body.dataset.level=level;
  const q=lessonQuery.trim().toLowerCase();
  const match=allLessons.filter(k=> (q||!level||k.startsWith(level+"."))&&
@@ -1220,8 +1229,48 @@ function animateRoute(previous,fromLine){
   {transform:"scale(1)"},{transform:"scale(1.16)",offset:.25},{transform:"scale(1)"}
  ],{duration:430,easing:"ease-out"})
 }
+let homeObserver,panFrame;
+function panHome(){
+ if(panFrame||view!==0||quietMotion.matches)return;
+ panFrame=requestAnimationFrame(()=>{
+  panFrame=0;
+  const art=main.querySelector(".inkArt");
+  if(!art||quietMotion.matches)return;
+  const offset=Math.min(32,Math.max(0,scrollY*.11))+"px";
+  if(art.style.getPropertyValue("--pan")!==offset)art.style.setProperty("--pan",offset)
+ })
+}
+window.addEventListener("scroll",panHome,{passive:true});
+function observeHome(scope){
+ if(!homeObserver||quietMotion.matches)return;
+ scope.querySelectorAll(".lesson,.daily").forEach(el=>homeObserver.observe(el))
+}
+function startHomeMotion(enter){
+ homeObserver?.disconnect();
+ homeObserver=null;
+ if(view!==0||quietMotion.matches)return;
+ panHome();
+
+ if(enter)main.querySelector(".inkArt").classList.add("arrive");
+ if(!window.IntersectionObserver)return;
+ homeObserver=new IntersectionObserver((entries,observer)=>{
+  let i=0;
+  for(const {target,isIntersecting} of entries){
+   if(!isIntersecting||!target.isConnected)continue;
+   observer.unobserve(target);
+   target.style.setProperty("--lag",75*(i++%3)+"ms");
+   target.classList.add("arrive")
+  }
+ },{rootMargin:"0px 0px -6% 0px"});
+ if(enter)observeHome(main);
+ else main.querySelectorAll(".lesson,.daily").forEach(el=>{
+  if(el.getBoundingClientRect().top>=innerHeight*.94)homeObserver.observe(el)
+ })
+}
+quietMotion.addEventListener?.("change",()=>startHomeMotion(false));
 function render(){
  const previous=document.body.dataset.page;
+ homeObserver?.disconnect();
  const fromLine=nav.querySelector(".routeLine")?.getBoundingClientRect();
  document.body.dataset.page=view;
  touchClock();
@@ -1233,12 +1282,14 @@ function render(){
  main.innerHTML=[inkHome,library,()=>'<h1>Словарь</h1>'+dictionaryFilters()+'<input id="query" placeholder="Иероглиф, перевод или пиньинь" oninput="query=this.value;limit=60;search()"><label class="lesson-options"><input type="checkbox" '+(starOnly?"checked":"")+' onchange="starOnly=this.checked;limit=60;search()">Только избранное</label><section id="results"></section>',
  errorsPage,settings,setup,study,result,profilePage][view]();
  animateRoute(previous,fromLine);
+ if(view!==0)startHomeMotion(false);
  if(view===0&&db.session)main.querySelector(".inkCopy button").classList.add("resume");
  if(playing)showPlaying(true);
  document.querySelectorAll(".favorite").forEach(b=>{b.title=b.textContent==="★"?"Убрать из избранного":"В избранное";b.setAttribute("aria-label",b.title)});
  if(view===4){updateVoices();document.querySelector("#credits").textContent=credits+"\nLucide icons\nISC License\n\nCopyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n"}
  if(view===0){
   document.querySelector("#lessonSearch").value=lessonQuery;showLessons();
+  startHomeMotion(previous!=="0");
   if(db.goal&&db.date){
    const days=Math.ceil((new Date(db.date+"T00:00:00")-Date.now())/86400000);
    const left=words.filter((w,i)=>w[3]<=db.goal&&!db.known[i]).length;
@@ -1259,8 +1310,8 @@ document.onkeydown=e=>{
  const s=db.session,k=e.key.toLowerCase(),i=s.queue[s.pos];
  if(e.metaKey||e.ctrlKey){if(k==="z"){e.preventDefault();backOne()}return}
  if(k==="escape"){leaveStudy();return}
- 
- 
+
+
  if(s.phase<3){
   
   if(k===" "){e.preventDefault();reveal()}
