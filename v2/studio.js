@@ -26,8 +26,8 @@ function undoWord(){
  x.items[i]=old;x.modes[mode]=m;x.seconds=time;trace=null;persist()
 }
 function dueList(){
- const x=notebook()
- return words.map((_,i)=>i).filter(i=>x.items[i]?x.items[i].due<=Date.now():db.known[i]||db.errors[i]).sort((a,b)=>(x.items[a]?.due||0)-(x.items[b]?.due||0))
+ const x=notebook(),now=Date.now()
+ return words.map((_,i)=>i).filter(i=>x.items[i]?x.items[i].due<=now:db.known[i]||db.errors[i]).sort((a,b)=>(x.items[a]?.due||0)-(x.items[b]?.due||0))
 }
 function todayPanel(){
  const p=profileData(),done=p.days[localDay()]?.[0]||0,n=dueList().length
@@ -43,10 +43,10 @@ function popup(title,body){
 }
 studio.addEventListener('close',()=>{stopSound();if([0,1,3,8].includes(view))render()})
 function detail(i){
- const [h,p,r,l]=words[i],v=notebook().items[i],example=examples[h]||starterExamples[h]
+ const [h,,r,l]=words[i]
  const related=words.flatMap(([t],j)=>j!==i&&t.includes(h)?[j]:[]).slice(0,5)
- popup('HSK '+l,`<div class="center stack"><strong class="han">${esc(h)}</strong>${tones(i)}<b>${esc(r)}</b>${speaker(i)}${example?'<p>'+esc(example)+'</p>':''}</div>
- <small>${v?'Верно · '+v.right+' / '+v.total+' · Повторить '+new Date(v.due).toLocaleString('ru'):db.known[i]?'Знакомое слово':'Пока нет ответов в бете'}</small>
+ popup('HSK '+l,`<div class="center stack"><strong class="han">${esc(h)}</strong><span class="pinyin">${tones(i)}</span><b>${esc(r)}</b>${speaker(i)}${exampleHTML(i)}</div>
+ <small>${wordStats(i)}</small>
  <div class="row">${button('Прописать','studio.close();openWriting(['+i+'])')}${button('Повторить','reviewNow(['+i+'])','primary')}</div>
  ${related.length?'<small>Слова с '+esc(h)+'</small><div class="row">'+related.map(j=>button(esc(words[j][0]),'detail('+j+')')).join('')+'</div>':''}`)
 }
@@ -72,7 +72,7 @@ function reviewCard(show=false){
  if(!queue.length)return popup('Готово','<h2 class="complete">Практика завершена</h2>'+primary('Закончить','studio.close()'))
  const i=queue[0],[h,p,r]=personal?notebook().cards[i]:words[i]
  popup('Осталось · '+queue.length,`<div class="center stack" ${scheduled?'data-scheduled':''}><strong class="han">${esc(h)}</strong>${personal?'':speaker(i)}
- ${show?'<p>'+esc(p)+'</p><b>'+esc(r)+'</b>':primary('Показать ответ','reviewCard(true)')}</div>`+
+ ${show?'<p>'+esc(pinyinText(p))+'</p><b>'+esc(r)+'</b>':primary('Показать ответ','reviewCard(true)')}</div>`+
  (show?(personal?primary('Дальше','queue.shift();reviewCard()'):'<div class="ratings">'+intervals(i).map((n,j)=>button(['Снова','Трудно','Помню','Легко'][j]+'<small>'+(j?n+' дн.':'10 мин')+'</small>','rateWord('+j+')')).join('')+'</div>'):''))
 }
 function rateWord(j){
@@ -86,7 +86,7 @@ function rateWord(j){
 }
 let exam
 function examMenu(){
- popup('Мини-экзамен',`<p>10 заданий на слух и 10 на чтение. Тренировка лексики в свободном темпе, без официального балла HSK.</p><div class="row">${[1,2,3,4,5].map(n=>button('HSK '+n,'beginExam('+n+')',level===n?'primary':'')).join('')}</div>`)
+ popup('Мини-экзамен',`<p>10 заданий на слух и 10 на чтение. Тренировка лексики в свободном темпе, без официального балла HSK.</p><label>Уровень <select id="examLevel">${[1,2,3,4,5].map(n=>`<option value="${n}" ${n===(level||db.goal||1)?"selected":""}>HSK ${n}</option>`).join("")}</select></label>${primary("Начать","beginExam(Number(document.querySelector('#examLevel').value))")}`)
 }
 function beginExam(n){
  undo=null
@@ -98,7 +98,7 @@ function examQuestion(){
  const {list,pos,pool,n,bad}=exam
  if(pos===20){
   notebook().tests.unshift([n,20-bad.length,Date.now()]);persist()
-  return popup('HSK '+n,`<h2 class="complete">Верно · ${20-bad.length} / 20</h2>`+(bad.length?primary('Повторить ошибки','reviewNow(exam.bad.slice())')+bad.map(i=>'<p>'+esc(words[i][0]+' · '+words[i][2])+'</p>').join(''):'Без ошибок'))
+  return popup('HSK '+n,`<h2 class="complete">Верно · ${20-bad.length} / 20</h2>`+(bad.length?primary('Повторить ошибки','reviewNow(exam.bad.slice())')+bad.map(i=>'<p>'+esc(words[i][0]+' · '+words[i][2])+'</p>'+exampleHTML(i)).join(''):'Без ошибок'))
  }
  const i=list[pos],used=new Set([translationKey(words[i][2])]),opts=[i]
  for(const j of shuffle(pool)){
@@ -106,7 +106,7 @@ function examQuestion(){
   if(!used.has(k)&&words[j][0]!==words[i][0]){opts.push(j);used.add(k)}
   if(opts.length===4)break
  }
- popup('HSK '+n+' · '+(pos+1)+' / 20',progress(pos,20)+(pos<10?speaker(i):'<strong class="center han">'+esc(words[i][0])+'</strong>')+shuffle(opts).map(j=>button(esc(words[j][2]),'examAnswer('+j+')')).join(''))
+ popup('HSK '+n+' · '+(pos+1)+' / 20',progress(pos,20)+(pos<10?"Что значит услышанное слово?":"Выбери перевод")+(pos<10?speaker(i):'<strong class="center han">'+esc(words[i][0])+'</strong>')+shuffle(opts).map(j=>button(esc(words[j][2]),'examAnswer('+j+')')).join(''))
  if(pos<10)say(i)
 }
 function examAnswer(j){
@@ -189,7 +189,7 @@ async function restore(file){
  }catch{warn('Не удалось прочитать копию JadeHSK 2.1')}
 }
 function toolsPanel(){
- return '<section class="stack"><h2>JadeHSK 2.1</h2><small>Бета · сборка 05</small>'+button('Скачать для офлайн-занятий','offline(this)','soft')+'<small>Около 26 МБ с голосом Huayan и письмом. На iPhone открой в Safari → Поделиться → На экран «Домой». Загрузи курс в установленном приложении.</small><h2>Копия слов и наборов</h2><small>Знакомые слова, избранное, ошибки, интервалы, наборы и свои карточки. Без данных входа.</small>'+button('Скачать копию','backup()')+'<div class="stack"><b>Восстановить из копии</b><div class="fileRow"><button type="button" class="filePick" onclick="this.nextElementSibling.click()" aria-describedby="fileName">Выбрать файл</button><input hidden type="file" accept=".json,application/json" onchange="chooseBackup(this)"><small id="fileName" role="status">Файл не выбран</small></div></div><details><summary>Как хранятся данные</summary><p>Гостевые занятия, дневник 2.0, свои карточки и интервалы хранятся в этом браузере. При входе в Supabase отправляются профиль, счётчики активности, знакомые слова, ошибки, избранное, наборы и недавние уроки. Вход через Google может открыть основную версию. Вернись в бете и обнови страницу. Без сети доступен гостевой режим. Для удаления облачных данных обратись к владельцу проекта.</p></details></section>'
+ return '<section class="stack"><h2>JadeHSK 2.1</h2><small>Бета · сборка '+new URL(document.querySelector('script[src^="app.js"]').src).searchParams.get('v')+'</small>'+button('Скачать для офлайн-занятий','offline(this)','soft')+'<small>Около 26 МБ с голосом Huayan и письмом. На iPhone открой в Safari → Поделиться → На экран «Домой». Загрузи курс в установленном приложении.</small><h2>Копия слов и наборов</h2><small>Знакомые слова, избранное, ошибки, интервалы, наборы и свои карточки. Без данных входа.</small>'+button('Скачать копию','backup()')+'<div class="stack"><b>Восстановить из копии</b><div class="fileRow"><button type="button" class="filePick" onclick="this.nextElementSibling.click()" aria-describedby="fileName">Выбрать файл</button><input hidden type="file" accept=".json,application/json" onchange="chooseBackup(this)"><small id="fileName" role="status">Файл не выбран</small></div></div><details><summary>Как хранятся данные</summary><p>Гостевые занятия, дневник 2.0, свои карточки и интервалы хранятся в этом браузере. При входе в Supabase отправляются профиль, счётчики активности, знакомые слова, ошибки, избранное, наборы и недавние уроки. Вход через Google может открыть основную версию. Вернись в бете и обнови страницу. Без сети доступен гостевой режим. Для удаления облачных данных обратись к владельцу проекта.</p></details></section>'
 }
 async function offline(b){
  b.disabled=true
@@ -203,16 +203,15 @@ async function offline(b){
 }
 function initStudio(){
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
- setInterval(()=>{
+ function refreshSchedule(){
   if(document.hidden||board.open)return
   if(studio.open){
    if(scheduled&&studio.querySelector('[data-scheduled]')){
     const due=dueList()
-    if(due.length!==queue.length){
-     const existing=new Set(queue)
-     queue.push(...due.filter(i=>!existing.has(i)))
-     studio.querySelector('h2').textContent='Осталось · '+queue.length
-    }
+    const current=queue[0]
+    queue=due
+    if(current!==queue[0])reviewCard()
+    else studio.querySelector('h2').textContent='Осталось · '+queue.length
    }
    return
   }
@@ -221,6 +220,8 @@ function initStudio(){
    const el=document.querySelector('.plan')
    if(el&&!el.contains(document.activeElement))el.outerHTML=todayPanel()
   }
- },10000)
+ }
+ setInterval(refreshSchedule,10000)
+ document.addEventListener("visibilitychange",refreshSchedule)
  readShare();window.addEventListener('hashchange',readShare)
 }

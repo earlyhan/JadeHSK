@@ -162,7 +162,7 @@ async function refreshProfile(){
 function accountUI(){
  if(!cloudConfig.url)return "";
  if(!cloud)return '<small>Подключаем вход… Можно заниматься без регистрации.</small>';
- if(!account)return '<section class="stack"><h2>Вход в JadeHSK</h2><small>Без входа прогресс остаётся в браузере. После входа Supabase хранит адрес почты, изученные слова, избранное, счётчики ошибок, наборы, недавние уроки, никнейм, выбор аватара, цель и активность. На устройстве остаётся копия профиля даже после выхода. Для входа по почте открой ссылку на этом устройстве в том же браузере.</small>'+
+ if(!account)return '<section class="stack"><h2>Вход в JadeHSK</h2><small>Без входа прогресс остаётся в браузере. </small><details><summary>Как хранятся данные</summary>После входа Supabase хранит адрес почты, изученные слова, избранное, счётчики ошибок, наборы, недавние уроки, никнейм, выбор аватара, цель и активность. На устройстве остаётся копия профиля даже после выхода. Для входа по почте открой ссылку на этом устройстве в том же браузере.</details>'+
  button("Войти или зарегистрироваться","openLogin()","soft")+'</section>';
  return '<section class="stack"><h2>Аккаунт</h2><b style="overflow-wrap:anywhere">'+esc(account.email)+'</b><small>Между устройствами сохраняются изученные слова, избранное, наборы, недавние уроки, количество ошибок, профиль и календарь. Раунды остаются на устройстве.</small><small id="syncState" role="status">'+esc(syncMessage)+'</small><div class="row">'+button("Перенести гостевой прогресс","importGuest()","soft")+button("Выйти из аккаунта","logout()","plain")+'</div></section>'
 }
@@ -283,7 +283,7 @@ async function activate(user){
   if(needsLibraryUpload)account.dirty=true;
   account.saved=JSON.stringify(snapshot);
   syncStatus(conflict?"Объединяем изменения":version?"Прогресс загружен":"Новый аккаунт · можно перенести гостевой прогресс");
-  undo=null;selection=[];query="";starOnly=false;roundOrigin=null;go(view===4?4:view===8||!cached||authReturn?8:0);
+  undo=null;selection=[];query="";starOnly=false;roundOrigin=null;level=null;go(!cached||authReturn?8:restorePage());
   if(authReturn&&!version&&!cached)welcome()
  }catch{warn("Не удалось открыть аккаунт. Гостевые данные сохранены.")}
 }
@@ -314,7 +314,7 @@ const button=(text,action,cls="")=>'<button class="'+cls+'" onclick="'+action+'"
 const primary=(text,action)=>button(text,action,"primary");
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const lessonNames={"1.1": ["你好", "Привет!"], "1.2": ["谢谢你", "Спасибо тебе"], "1.3": ["你叫什么名字", "Как тебя зовут?"], "1.4": ["她是我的汉语老师", "Она моя учительница китайского"], "1.5": ["她女儿今年二十岁", "Её дочери в этом году двадцать лет"], "1.6": ["我会说汉语", "Я умею говорить по-китайски"], "1.7": ["今天几号", "Какое сегодня число?"], "1.8": ["我想喝茶", "Я хочу чаю"], "1.9": ["你儿子在哪儿工作", "Где работает твой сын?"], "1.10": ["我能坐这儿吗", "Можно мне здесь сесть?"], "1.11": ["现在几点", "Который час?"], "1.12": ["明天天气怎么样", "Какая завтра погода?"], "1.13": ["他在学做中国菜呢", "Он учится готовить китайские блюда"], "1.14": ["她买了不少衣服", "Она купила много одежды"], "1.15": ["我是坐飞机来的", "Я прилетел на самолёте"], "2.1": ["九月去北京旅游最好", "В Пекин лучше всего ехать в сентябре"], "2.2": ["我每天六点起床", "Я каждый день встаю в шесть"], "2.3": ["左边那个红色的是我的", "Красный слева — мой"], "2.4": ["这个工作是他帮我介绍的", "Он помог мне найти эту работу"], "2.5": ["就买这件吧", "Давай купим вот это"], "2.6": ["你怎么不吃了", "Почему ты перестал есть?"], "2.7": ["你家离公司远吗", "Ты живёшь далеко от работы?"], "2.8": ["让我想想再告诉你", "Дай подумать, потом скажу"], "2.9": ["题太多，我没做完", "Заданий слишком много, я не закончил"], "2.10": ["别找了，手机在桌子上呢", "Не ищи, телефон на столе"], "2.11": ["他比我大三岁", "Он старше меня на три года"], "2.12": ["你穿得太少了", "Ты слишком легко одет"], "2.13": ["门开着呢", "Дверь открыта"], "2.14": ["你看过电影吗", "Ты когда-нибудь смотрел кино?"], "2.15": ["新年就要到了", "Скоро Новый год"], "3.1": ["周末有什么打算", "Какие планы на выходные?"], "3.2": ["他什么时候回来", "Когда он вернётся?"], "3.3": ["桌子上放着很多饮料", "На столе много напитков"], "3.4": ["他总是笑着跟客人说话", "Он всегда с улыбкой говорит с гостями"], "3.5": ["我最近越来越胖了", "В последнее время я всё больше полнею"], "3.6": ["怎么突然找不到了", "Куда же это вдруг пропало?"], "3.7": ["我跟他都认识五年了", "Мы с ним знакомы уже пять лет"], "3.8": ["你去哪儿我就去哪儿", "Куда ты, туда и я"], "3.9": ["他的汉语说得跟中国人一样好", "Он говорит по-китайски как носитель"], "3.10": ["数学比历史难多了", "Математика гораздо сложнее истории"], "3.11": ["别忘了把空调关了", "Не забудь выключить кондиционер"], "3.12": ["把重要的东西放在我这儿吧", "Оставь важные вещи у меня"], "3.13": ["我是走回来的", "Я вернулся пешком"], "3.14": ["你把水果拿过来", "Принеси сюда фрукты"], "3.15": ["其他都没什么问题", "С остальным всё в порядке"], "3.16": ["我现在累得下了班就想睡觉", "Теперь я так устаю, что после работы сразу хочу спать"], "3.17": ["谁都有办法看好你的“病”", "Каждый знает, как вылечить твою «болезнь»"], "3.18": ["我相信他们会同意的", "Я верю, что они согласятся"], "3.19": ["你没看出来吗", "Ты разве не заметил?"], "3.20": ["我被他影响了", "Он на меня повлиял"], "4.1": ["简单的爱情", "Простая любовь"], "4.2": ["真正的朋友", "Настоящие друзья"], "4.3": ["经理对我印象不错", "Я произвёл хорошее впечатление на менеджера"], "4.4": ["不要太着急赚钱", "Не спеши зарабатывать деньги"], "4.5": ["只买对的，不买贵的", "Покупай то, что подходит, независимо от цены"], "4.6": ["一分钱一分货", "Какова цена, таков и товар"], "4.7": ["最好的医生是自己", "Лучший врач — ты сам"], "4.8": ["生活中不缺少美", "В жизни хватает прекрасного"], "4.9": ["阳光总在风雨后", "После ненастья всегда выходит солнце"], "4.10": ["幸福的标准", "Критерии счастья"], "4.11": ["读书好，读好书，好读书", "Читать полезно, читай хорошие книги и люби чтение"], "4.12": ["用心发现世界", "Открывай мир сердцем"], "4.13": ["喝着茶看京剧", "Смотреть пекинскую оперу за чашкой чая"], "4.14": ["保护地球母亲", "Берегите Землю"], "4.15": ["教育孩子的艺术", "Искусство воспитания детей"], "4.16": ["生活可以更美好", "Жизнь может стать лучше"], "4.17": ["人与自然", "Человек и природа"], "4.18": ["科技与世界", "Технологии и мир"], "4.19": ["生活的味道", "Вкус жизни"], "4.20": ["路上的风景", "Пейзажи в пути"], "5.1": ["爱的细节", "Любовь в мелочах"], "5.2": ["留串钥匙给父母", "Оставь родителям связку ключей"], "5.3": ["人生有选择，一切可改变", "Пока есть выбор, всё можно изменить"], "5.4": ["子路背米", "Как Цзы Лу носил рис"], "5.5": ["济南的泉水", "Родники Цзинаня"], "5.6": ["除夕的由来", "История кануна китайского Нового года"], "5.7": ["成语故事两则", "Две истории о чэнъюях"], "5.8": ["“朝三暮四”的古今义", "«Утром три, вечером четыре» раньше и сегодня"], "5.9": ["别样鲁迅", "Другой Лу Синь"], "5.10": ["争论的奇迹", "Чудо спора"], "5.11": ["闹钟的危害", "Чем вреден будильник"], "5.12": ["海外用户玩儿微信", "Как за рубежом пользуются WeChat"], "5.13": ["锯掉生活的“筐底”", "Отпили дно у «корзины» жизни"], "5.14": ["北京的四合院", "Пекинские дворы сыхэюань"], "5.15": ["纸上谈兵", "Воевать на бумаге"], "5.16": ["体重与节食", "Вес и диета"], "5.17": ["在最美好的时刻离开", "Уйти в самый прекрасный момент"], "5.18": ["抽象艺术美不美", "Красиво ли абстрактное искусство?"], "5.19": ["家乡的萝卜饼", "Лепёшки с редькой из родных краёв"], "5.20": ["小人书摊", "Лоток с книжками в картинках"], "5.21": ["汉字叔叔：一个美国人的汉字情缘", "Как американец полюбил иероглифы"], "5.22": ["阅读与思考", "Чтение и размышление"], "5.23": ["放手", "Отпустить"], "5.24": ["支教行动", "Волонтёры в сельских школах"], "5.25": ["给自己加满水", "Наполни свой сосуд"], "5.26": ["你属于哪一种“忙”", "Что за твоей занятостью?"], "5.27": ["下棋", "Игра в шахматы"], "5.28": ["最受欢迎的毕业生", "Самый востребованный выпускник"], "5.29": ["培养对手", "Воспитай себе соперника"], "5.30": ["竞争让市场更高效", "Конкуренция повышает эффективность рынка"], "5.31": ["登门槛效应", "Эффект «нога в двери»"], "5.32": ["身边的环保", "Забота об экологии в повседневной жизни"], "5.33": ["以堵治堵——缓解交通有妙招", "Как справиться с пробками"], "5.34": ["鸟儿的护肤术", "Как птицы ухаживают за кожей"], "5.35": ["植物会出汗", "Растения умеют потеть"], "5.36": ["老舍与养花", "Лао Шэ и разведение цветов"]},symbols={"house": "\u003csvg\n  class=\"lucide lucide-house\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" />\n  \u003cpath d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />\n\u003c/svg>", "layers": "\u003csvg\n  class=\"lucide lucide-layers\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" />\n  \u003cpath d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" />\n  \u003cpath d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" />\n\u003c/svg>", "book-open": "\u003csvg\n  class=\"lucide lucide-book-open\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M12 7v14\" />\n  \u003cpath d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\" />\n\u003c/svg>", "list-restart": "\u003csvg\n  class=\"lucide lucide-list-restart\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M21 6H3\" />\n  \u003cpath d=\"M7 12H3\" />\n  \u003cpath d=\"M7 18H3\" />\n  \u003cpath d=\"M12 18a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L11 14\" />\n  \u003cpath d=\"M11 10v4h4\" />\n\u003c/svg>", "settings": "\u003csvg\n  class=\"lucide lucide-settings\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\" />\n  \u003ccircle cx=\"12\" cy=\"12\" r=\"3\" />\n\u003c/svg>", "circle-check": "\u003csvg\n  class=\"lucide lucide-circle-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003ccircle cx=\"12\" cy=\"12\" r=\"10\" />\n  \u003cpath d=\"m9 12 2 2 4-4\" />\n\u003c/svg>", "plus": "\u003csvg\n  class=\"lucide lucide-plus\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M5 12h14\" />\n  \u003cpath d=\"M12 5v14\" />\n\u003c/svg>", "arrow-up-right": "\u003csvg\n  class=\"lucide lucide-arrow-up-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M7 7h10v10\" />\n  \u003cpath d=\"M7 17 17 7\" />\n\u003c/svg>", "circle-play": "\u003csvg\n  class=\"lucide lucide-circle-play\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003ccircle cx=\"12\" cy=\"12\" r=\"10\" />\n  \u003cpolygon points=\"10 8 16 12 10 16 10 8\" />\n\u003c/svg>", "history": "\u003csvg\n  class=\"lucide lucide-history\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" />\n  \u003cpath d=\"M3 3v5h5\" />\n  \u003cpath d=\"M12 7v5l4 2\" />\n\u003c/svg>", "search": "\u003csvg\n  class=\"lucide lucide-search\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003ccircle cx=\"11\" cy=\"11\" r=\"8\" />\n  \u003cpath d=\"m21 21-4.3-4.3\" />\n\u003c/svg>", "x": "\u003csvg\n  class=\"lucide lucide-x\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M18 6 6 18\" />\n  \u003cpath d=\"m6 6 12 12\" />\n\u003c/svg>", "star": "\u003csvg\n  class=\"lucide lucide-star\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\" />\n\u003c/svg>", "arrow-left": "\u003csvg\n  class=\"lucide lucide-arrow-left\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"m12 19-7-7 7-7\" />\n  \u003cpath d=\"M19 12H5\" />\n\u003c/svg>", "bookmark": "\u003csvg\n  class=\"lucide lucide-bookmark\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z\" />\n\u003c/svg>", "repeat-2": "\u003csvg\n  class=\"lucide lucide-repeat-2\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"m2 9 3-3 3 3\" />\n  \u003cpath d=\"M13 18H7a2 2 0 0 1-2-2V6\" />\n  \u003cpath d=\"m22 15-3 3-3-3\" />\n  \u003cpath d=\"M11 6h6a2 2 0 0 1 2 2v10\" />\n\u003c/svg>", "headphones": "\u003csvg\n  class=\"lucide lucide-headphones\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3\" />\n\u003c/svg>", "clipboard-check": "\u003csvg\n  class=\"lucide lucide-clipboard-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003crect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" />\n  \u003cpath d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" />\n  \u003cpath d=\"m9 14 2 2 4-4\" />\n\u003c/svg>", "audio-lines": "\u003csvg\n  class=\"lucide lucide-audio-lines\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M2 10v3\" />\n  \u003cpath d=\"M6 6v11\" />\n  \u003cpath d=\"M10 3v18\" />\n  \u003cpath d=\"M14 8v7\" />\n  \u003cpath d=\"M18 5v13\" />\n  \u003cpath d=\"M22 10v3\" />\n\u003c/svg>", "pencil-line": "\u003csvg\n  class=\"lucide lucide-pencil-line\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M12 20h9\" />\n  \u003cpath d=\"M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z\" />\n  \u003cpath d=\"m15 5 3 3\" />\n\u003c/svg>", "shapes": "\u003csvg\n  class=\"lucide lucide-shapes\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z\" />\n  \u003crect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\" />\n  \u003ccircle cx=\"17.5\" cy=\"17.5\" r=\"3.5\" />\n\u003c/svg>", "volume-2": "\u003csvg\n  class=\"lucide lucide-volume-2\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  \u003cpath d=\"M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z\" />\n  \u003cpath d=\"M16 9a5 5 0 0 1 0 6\" />\n  \u003cpath d=\"M19.364 18.364a9 9 0 0 0 0-12.728\" />\n\u003c/svg>"};
-const modes=["После урока","Карточки","До освоения","Аудирование","Тест","Тоны"];
+const modes=["После урока","Карточки","Два подряд","Аудирование","Тест","Тоны"];
 const faces=["Иероглиф → перевод","Перевод → слово","Иероглиф → чтение","На слух → слово","Пиньинь → слово"];
 const examples={"适应":"我已经适应这里的生活了。 · Я уже привык к здешней жизни.","交":"我想交新朋友。 · Хочу завести новых друзей.","平时":"你平时喜欢做什么？ · Чем ты обычно любишь заниматься?","逛":"我们去逛街吧。 · Давай пройдёмся по магазинам.","短信":"我给你发了一条短信。 · Я отправил тебе сообщение."};
 if(db.session){delete db.session.since;if(db.selection?.length&&db.session.name===title(db.selection[0]))db.session.name=groupName(db.selection[0])}
@@ -333,25 +333,159 @@ function inkHeader(){
  return `<div class="inkHeader"><div class="seal">玉</div><div class="logotype">JadeHSK<small>by earlyhan</small></div>
 ${dailyGoal()}</div>`
 }
+const levelWords=[1,2,3,4,5].map(n=>words.flatMap((w,i)=>w[3]===n?[i]:[]));
+const pinyinText=p=>p.normalize("NFC").replace(/\s*['’]\s*/g,"’");
+function wordStats(i){
+ const item=notebook().items[i];
+ if(!item)return (db.known[i]?"Знакомое слово":"Пока нет ответов в бете")+(db.known[i]||db.errors[i]?" · Пора повторить":"");
+ const date=new Date(item.due),now=new Date();
+ const tomorrow=new Date(now);tomorrow.setDate(now.getDate()+1);
+ const day=date.toDateString()===now.toDateString()?"сегодня":date.toDateString()===tomorrow.toDateString()?"завтра":
+ date.toLocaleDateString("ru",{day:"numeric",month:"short",...(date.getFullYear()!==now.getFullYear()?{year:"numeric"}:{})});
+ const time=date.toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"});
+ return `Верно · ${item.right} из ${item.total} (${Math.round(100*item.right/(item.total||1))}%) · Повторение · ${date<now?"просрочено, ":""}${day} в ${time}`
+}
+const exampleReadings={
+ "你":"Nǐ hǎo!", "好":"Wǒ hěn hǎo.", "您":"Nín hǎo!", "你们":"Nǐmen hǎo!",
+ "对不起":"Duìbuqǐ, wǒ chídào le.", "没关系":"Méi guānxi.",
+ "适应":"Wǒ yǐjīng shìyìng zhèlǐ de shēnghuó le.", "交":"Wǒ xiǎng jiāo xīn péngyou.",
+ "平时":"Nǐ píngshí xǐhuan zuò shénme?", "逛":"Wǒmen qù guàngjiē ba.", "短信":"Wǒ gěi nǐ fā le yì tiáo duǎnxìn."
+};
+const moreExamples={
+ "谢谢":["谢谢你的帮助！","Xièxie nǐ de bāngzhù!","Спасибо за помощь!"],
+ "不":["我不喝茶。","Wǒ bù hē chá.","Я не пью чай."],
+ "不客气":["不客气！","Bú kèqi!","Не за что!"],
+ "再见":["老师，再见！","Lǎoshī, zàijiàn!","До свидания, учитель!"],
+ "爱":["我爱我的家。","Wǒ ài wǒ de jiā.","Я люблю свою семью."],
+ "人类":["人类需要水。","Rénlèi xūyào shuǐ.","Людям нужна вода."],
+ "计算机":["他在学计算机科学。","Tā zài xué jìsuànjī kēxué.","Он изучает информатику."]
+};
+// One sentence can illustrate several words. Keep course IDs and spellings intact.
+for(const [keys,zh,py,ru] of [
+ ["叫 什么 名字","你叫什么名字？","Nǐ jiào shénme míngzi?","Как тебя зовут?"],
+ ["老师 吗 学生","老师，他是学生吗？","Lǎoshī, tā shì xuésheng ma?","Учитель, он студент?"],
+ ["我 是 人 李明 中国","我叫李明，是中国人。","Wǒ jiào Lǐ Míng, shì Zhōngguórén.","Меня зовут Ли Мин, я китаец."],
+ ["美国 朋友","我的朋友在美国。","Wǒ de péngyou zài Měiguó.","Мой друг в США."],
+ ["她 谁 的 同学","她是谁的同学？","Tā shì shéi de tóngxué?","Чья она одноклассница?"],
+ ["汉语 呢 他","他在学汉语，你呢？","Tā zài xué Hànyǔ, nǐ ne?","Он учит китайский, а ты?"],
+ ["哪 国","你是哪国人？","Nǐ shì nǎ guó rén?","Ты из какой страны?"],
+ ["家 有 口 几","你家有几口人？","Nǐ jiā yǒu jǐ kǒu rén?","Сколько человек в твоей семье?"],
+ ["女儿 岁 了 今年","我女儿今年六岁了。","Wǒ nǚ’ér jīnnián liù suì le.","Моей дочери в этом году уже шесть лет."],
+ ["多 大","你多大了？","Nǐ duō dà le?","Сколько тебе лет?"],
+ ["会 说","我会说汉语。","Wǒ huì shuō Hànyǔ.","Я умею говорить по-китайски."],
+ ["妈妈 菜 很 好吃 做","妈妈做的菜很好吃。","Māma zuò de cài hěn hǎochī.","Мама очень вкусно готовит."],
+ ["写 汉字","我会写汉字。","Wǒ huì xiě Hànzì.","Я умею писать иероглифы."],
+ ["字 怎么 读","这个字怎么读？","Zhège zì zěnme dú?","Как читается этот иероглиф?"],
+ ["请 问 今天 号 月","请问，今天几月几号？","Qǐngwèn, jīntiān jǐ yuè jǐ hào?","Скажите, пожалуйста, какое сегодня число?"],
+ ["星期 明天","明天星期几？","Míngtiān xīngqī jǐ?","Какой завтра день недели?"],
+ ["昨天 去 学校 看 书","我昨天去学校看书了。","Wǒ zuótiān qù xuéxiào kàn shū le.","Вчера я ходил в школу почитать."],
+ ["想 喝 茶","你想喝茶吗？","Nǐ xiǎng hē chá ma?","Хочешь чаю?"],
+ ["吃 米饭","我喜欢吃米饭。","Wǒ xǐhuan chī mǐfàn.","Я люблю рис."],
+ ["下午 商店 买 个 杯子","下午我去商店买个杯子。","Xiàwǔ wǒ qù shāngdiàn mǎi ge bēizi.","После обеда я пойду в магазин за чашкой."],
+ ["这 多少 钱","这个多少钱？","Zhège duōshao qián?","Сколько это стоит?"],
+ ["那 块","那个杯子十块钱。","Nàge bēizi shí kuài qián.","Та чашка стоит десять юаней."],
+ ["小 猫 在 椅子 下面","小猫在椅子下面。","Xiǎomāo zài yǐzi xiàmian.","Котёнок под стулом."],
+ ["狗 那儿","我的狗在那儿。","Wǒ de gǒu zài nàr.","Моя собака вон там."],
+ ["哪儿 工作 爸爸","你爸爸在哪儿工作？","Nǐ bàba zài nǎr gōngzuò?","Где работает твой папа?"],
+ ["儿子 医院 医生","我儿子在医院当医生。","Wǒ érzi zài yīyuàn dāng yīshēng.","Мой сын работает врачом в больнице."],
+ ["桌子 上 电脑 和 本","桌子上有电脑和一本书。","Zhuōzi shang yǒu diànnǎo hé yì běn shū.","На столе компьютер и книга."],
+ ["里 没有","杯子里没有水。","Bēizi lǐ méiyǒu shuǐ.","В чашке нет воды."],
+ ["前面 后面 王方","王方坐在前面，我坐在后面。","Wáng Fāng zuò zài qiánmian, wǒ zuò zài hòumian.","Ван Фан сидит впереди, а я сзади."],
+ ["这儿 能 坐","我能坐这儿吗？","Wǒ néng zuò zhèr ma?","Можно здесь сесть?"],
+ ["现在 点 分","现在三点十分。","Xiànzài sān diǎn shí fēn.","Сейчас десять минут четвёртого."],
+ ["中午 吃饭 回 我们","中午我们回家吃饭。","Zhōngwǔ wǒmen huí jiā chīfàn.","В полдень мы идём домой обедать."],
+ ["时候 电影","你什么时候看电影？","Nǐ shénme shíhou kàn diànyǐng?","Когда ты смотришь фильмы?"],
+ ["住 前 北京","三年前我住在北京。","Sān nián qián wǒ zhù zài Běijīng.","Три года назад я жил в Пекине."],
+ ["天气 怎么样","今天天气怎么样？","Jīntiān tiānqì zěnmeyàng?","Какая сегодня погода?"],
+ ["太 热 水","水太热了。","Shuǐ tài rè le.","Вода слишком горячая."],
+ ["冷 下雨","下雨了，有点冷。","Xiàyǔ le, yǒudiǎn lěng.","Пошёл дождь, немного похолодало."],
+ ["小姐 身体","王小姐身体很好。","Wáng xiǎojiě shēntǐ hěn hǎo.","У госпожи Ван крепкое здоровье."],
+ ["来 些 水果","来，吃些水果吧。","Lái, chī xiē shuǐguǒ ba.","Угощайся фруктами."],
+ ["喂 大卫","喂，是大卫吗？","Wéi, shì Dàwèi ma?","Алло, это Дэвид?"],
+ ["也 学习 上午","我上午也学习汉语。","Wǒ shàngwǔ yě xuéxí Hànyǔ.","Я тоже учу китайский по утрам."],
+ ["睡觉 电视 喜欢","我喜欢睡觉前看电视。","Wǒ xǐhuan shuìjiào qián kàn diànshì.","Перед сном я люблю смотреть телевизор."],
+ ["给 打电话 吧","给我打电话吧。","Gěi wǒ dǎ diànhuà ba.","Позвони мне."],
+ ["东西 一点儿 少","东西太多了，少买一点儿。","Dōngxi tài duō le, shǎo mǎi yìdiǎnr.","Вещей слишком много, купи чуть меньше."],
+ ["苹果 这些 都","这些苹果都很甜。","Zhèxiē píngguǒ dōu hěn tián.","Все эти яблоки сладкие."],
+ ["看见 先生 开 车 张","我看见张先生开车了。","Wǒ kànjiàn Zhāng xiānsheng kāichē le.","Я видел господина Чжана за рулём."],
+ ["回来 分钟 后","我十分钟后回来。","Wǒ shí fēnzhōng hòu huílai.","Я вернусь через десять минут."],
+ ["衣服 漂亮 啊","这件衣服真漂亮啊！","Zhè jiàn yīfu zhēn piàoliang a!","Какая красивая одежда!"],
+ ["认识 高兴","很高兴认识你。","Hěn gāoxìng rènshi nǐ.","Приятно познакомиться."],
+ ["年 大学","我明年上大学。","Wǒ míngnián shàng dàxué.","В следующем году я иду в университет."],
+ ["饭店 出租车 一起","我们一起坐出租车去饭店。","Wǒmen yìqǐ zuò chūzūchē qù fàndiàn.","Мы вместе поедем в ресторан на такси."],
+ ["听 飞机","我听见飞机的声音了。","Wǒ tīngjiàn fēijī de shēngyīn le.","Я услышал шум самолёта."]
+])for(const h of keys.split(" "))moreExamples[h]=[zh,py,ru];
+function exampleHTML(i){
+ const [h,p]=words[i],pair=examples[h]||starterExamples[h];
+ const [zh,py,ru]=pair?[pair.split(" · ")[0],exampleReadings[h],pair.split(" · ")[1]]:
+ moreExamples[h]||[`“${h}”是什么意思？`,`“${pinyinText(p)}” shì shénme yìsi?`,`Что значит «${h}»?`];
+ return `<small class="example"><span lang="zh-Hans">${esc(zh)}</span><br>${esc(py)}<br>${esc(ru)}</small>`
+}
+function dailySelect(action=""){
+ const target=profileData().target||10;
+ return `<label>Ответов в день <select id="dailyTarget" onchange="${action}">${[5,10,15,20,30,50].map(n=>'<option '+(n===target?'selected':'')+'>'+n+'</option>').join("")}</select></label>`
+}
+function setDaily(n){
+ const p=localActivity();p.target=Number(n);p.edited=Date.now();storeProfile(p);save()
+}
+function startLevel(){
+ const first=allLessons.find(k=>k.startsWith(level+"."));
+ openLesson([first])
+}
+function firstSteps(){
+ return `<section class="stack"><h1>С чего начать?</h1>
+ <p>HSK — экзамен по китайскому языку. В JadeHSK ты тренируешь слова для уровней от 1 до 5. Выбери цель, её можно изменить в настройках.</p>
+ <div class="row"><label>Моя цель <select id="firstLevel" onchange="changeLevel(Number(this.value))">
+ ${["С нуля · HSK 1","Знаю базу · HSK 2","HSK 3","HSK 4","HSK 5"].map((t,j)=>`<option value="${j+1}" ${level===j+1?"selected":""}>${t}</option>`).join("")}</select></label>${dailySelect("setDaily(this.value)")}</div>
+ ${primary("Начать →","db.goal=level;startLevel()")}</section>`
+}
+function rememberPage(){
+ const state={view,level,selection,lessonFrom};
+ try{sessionStorage.setItem(profileStorage()+".page",JSON.stringify(state))}catch{}
+}
+function restorePage(){
+ try{
+  const page=JSON.parse(sessionStorage.getItem(profileStorage()+".page"));
+  if(!page)return 0;
+  if(Number.isInteger(page.level)&&levelWords[page.level-1])level=page.level;
+  if(page.selection?.length&&page.selection.every(k=>allLessons.includes(k))){
+   selection=page.selection;lessonFrom=page.lessonFrom===1?1:0
+  }
+  if(page.view===5&&selection.length)return 5;
+  // Do not resume a guest round while a signed-in profile is loading.
+  if(account||!localStorage.getItem("jadehsk-auth")){
+   if(page.view===6&&db.session)return 6;
+   if(page.view===7&&db.result)return 7
+  }
+  return [1,2,3,4,8].includes(page.view)?page.view:0
+ }catch{return 0}
+}
+function nextActions(s){
+ if(!selection.length||s.name!==group(selection))return "";
+ const next=selection.length===1&&allLessons[allLessons.indexOf(selection[0])+1];
+ return button("Ещё режим","go(5)","soft")+(next?primary("Следующий урок","openLesson(['"+next+"'])"):"")
+}
+
 function inkHome(){
  const s=db.session,last=db.recent.find(k=>Object.hasOwn(lessonNames,k));
  const k=s?(db.selection?.length===1&&lessonNames[db.selection[0]]&&s.name===group(db.selection)?db.selection[0]:null):last;
- if(level===null)level=last?Number(last.split(".")[0]):1;
+ if(!levelWords[level-1])level=levelWords[db.goal-1]?Number(db.goal):1;
+ const beginner=!combine&&!s&&!last&&!db.goal&&!Object.values(db.known).some(Boolean)&&!Object.keys(notebook().items).length&&!Object.keys(db.errors).length;
  const caption=k?title(k):s?modes[s.mode]:"Китайский язык · HSK 1–5";
  const heading=k?chapter(k):s?esc(s.name):"你好";
  const subtitle=k?translation(k):s?"Задание "+(s.pos+1)+" из "+s.queue.length:"Выбери урок и начни занятие";
- const action=s?"go(6)":last?"openLesson(['"+last+"'])":"document.querySelector('#lessonTools').scrollIntoView({behavior:'smooth'})";
- return `${inkHeader()}<div class="inkArt">
+ const action=s?"go(6)":last?"openLesson(['"+last+"'])":"startLevel()";
+ return `${inkHeader()}${beginner?firstSteps():`<div class="inkArt">
   <div class="inkCopy"><div class="eyebrow">${caption}</div>
   <h1 class="${k||!s?'brush':''}">${heading}</h1>
   <p>${subtitle}</p>
-  ${primary((s||last?"Продолжить":"К урокам")+' <span aria-hidden="true">→</span>',action)}</div></div>
+  ${primary((s||last?"Продолжить":"Начать")+' <span aria-hidden="true">→</span>',action)}</div></div>`}
   ${todayPanel()}<div id="recentBlock"></div>
   <div id="lessonTools" class="bar"><h2>Уроки</h2>
   <button class="plain" aria-label="Поиск уроков" onclick="toggleLookup()">${icon("search")}</button><span class="todayLabel">Цель на сегодня</span>${dailyGoal()}</div>
   <label class="lookup" ${lessonQuery?"":"hidden"}>${icon("search")}<input type="search" id="lessonSearch" placeholder="Поиск по всем уровням HSK" aria-label="Поиск урока" oninput="lessonQuery=this.value;showLessons()"></label>
   <div id="batch"></div>
-  <div id="filters" class="row"></div><div id="tray"></div><div id="catalog"></div>`
+  <div id="filters" class="row"></div><small id="levelTotals"></small><div id="tray"></div><div id="catalog"></div>`
 }
 function toggleLookup(){
  const input=document.querySelector("#lessonSearch"),box=input.parentNode;
@@ -361,9 +495,9 @@ function toggleLookup(){
 }
 function reviewRow(i){
  const [h,p,r]=words[i],answer=db.confused[i];
- const hint=answer==="Ещё учу"?'<em>Ещё учу</em>':answer?'Твой ответ · <b>'+esc(answer)+'</b>':"";
+ const hint=answer==="Ещё учу"?'<em>Ещё учу</em>':answer?'Твой ответ · <b>'+esc(pinyinText(answer))+'</b>':"";
  return `<div class="reviewRow"><strong lang="zh-Hans">${esc(h)}</strong>
- <div><b>${esc(p)}</b><div>${esc(r)}</div><small>${hint}</small>
+ <div><b>${esc(pinyinText(p))}</b><div>${esc(r)}</div><small>${hint}</small><small>${wordStats(i)}</small>
  <details><summary>Подробнее · ${db.errors[i]||0}</summary>
  <small>Ошибок за всё время · ${db.errors[i]||0}${db.mixups[i]?wrongAnswer(i):""}</small>
  ${button("Писать","openWriting(["+i+"])","plain")}${button(db.stars[i]?"★ Убрать":"☆ В избранное","star("+i+")","plain")}</details></div>${speaker(i,true)}</div>`
@@ -383,6 +517,7 @@ const filteredDeck=()=>deck().filter(i=>!omitKnown||!db.known[i]);
 let lessonFrom=0;
 function openLesson(keys){
  lessonFrom=view===1?1:0;
+ if(keys.length===1)level=Number(keys[0].split(".")[0]);
  selection=[...keys];combine=false;basket=[];omitKnown=false;mixFirst=false;
  remember();go(5)
 }
@@ -393,10 +528,12 @@ function chooseLesson(k){
 }
 function changeLevel(n){
  const direction=n<level?1:-1;
- level=n;
+ level=n;rememberPage();
+ const choice=document.querySelector("#firstLevel");
+ if(choice)choice.value=n;
  document.querySelector('.plan').outerHTML=todayPanel();
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
-  document.querySelector('.inkArt').animate([{opacity:.55},{opacity:1}],{duration:320});
+  document.querySelector('.inkArt')?.animate([{opacity:.55},{opacity:1}],{duration:320});
  lessonQuery="";
  document.querySelector("#lessonSearch").value="";
  document.querySelector(".lookup").hidden=true;
@@ -409,11 +546,11 @@ function changeLevel(n){
   observeHome(catalog)
  }
 }
-function lessonCard(k,multi=false,recent=false){
- const a=ids(k),n=count(a),checked=multi&&basket.includes(k);
+function lessonCard(k,multi=false){
+ const a=[...new Set(ids(k))],n=count(a),checked=multi&&basket.includes(k);
  return `<button aria-label="${title(k)} · ${chapter(k)} · ${wordCount(a.length)} · ${Math.round(n*100/a.length)}%" class="lesson ${checked?"included":""}" data-lesson="${k}" ${multi?'aria-pressed="'+checked+'"':''} onclick="${multi?"chooseLesson('"+k+"')":"openLesson(['"+k+"'])"}">
  <span class="order">${k.split(".")[1].padStart(2,"0")}</span>
- ${multi||recent||view===1||lessonQuery.trim()?'<span class="bar"><span class="num">HSK '+k.split(".")[0]+' · '+wordCount(a.length)+'</span>'+(multi?icon(checked?"circle-check":"plus"):"")+'</span>':""}
+ <span class="bar"><span class="num">${title(k).split(" · ")[0]} · ${wordCount(a.length)}</span>${multi?icon(checked?"circle-check":"plus"):""}</span>
  <span class="cn" lang="zh-Hans">${chapter(k)}</span><span class="ru">${translation(k)}</span>
  <span class="lessonFoot">${progress(n,a.length)}<small>${Math.round(n*100/a.length)}%</small></span></button>`
 }
@@ -424,10 +561,12 @@ function showLessons(){
  const match=allLessons.filter(k=> (q||!level||k.startsWith(level+"."))&&
   (/^\d+$/.test(q)?Number(q)===Number(k.split('.')[1]):[title(k),chapter(k),translation(k),k].join(" ").toLowerCase().includes(q)));
  document.querySelector("#filters").innerHTML=[1,2,3,4,5].map(l=>button("HSK "+l,"changeLevel("+l+")",!q&&level===l?"primary":"")).join("");
+ const a=levelWords[level-1];
+ document.querySelector("#levelTotals").textContent=q?"Поиск по всем уровням":`HSK ${level} · Знаю ${count(a)} из ${a.length}${level>=4?" · 上 — верхняя часть, 下 — нижняя часть":""}`;
  const block=document.querySelector("#recentBlock");
  const recent=db.recent.filter(k=>Object.hasOwn(lessonNames,k)).slice(0,3);
  block.hidden=!recent.length||combine||!!q;
- block.innerHTML=block.hidden?"":'<h2>Недавние уроки</h2><div class="homeRecent">'+recent.map(k=>lessonCard(k,false,true)).join("")+'</div>';
+ block.innerHTML=block.hidden?"":'<h2>Недавние уроки</h2><div class="homeRecent">'+recent.map(k=>lessonCard(k)).join("")+'</div>';
  const area=document.querySelector("#catalog");
  area.innerHTML=match.length?match.map(k=>lessonCard(k,combine)).join(""):'<section>Такого урока нет. Попробуй другой запрос или уровень.</section>';
  document.querySelector("#batch").hidden=!combine&&document.querySelector(".lookup").hidden;
@@ -444,7 +583,7 @@ function guestLibraryHint(){
  return ""
 }
 function library(){
- return '<div class="bar"><h1>Мои наборы</h1>'+primary(icon("plus")+" Собрать набор","combine=true;basket=[];go(0)")+'</div>'+
+ return '<div class="bar"><h1>Мои наборы</h1>'+primary(icon("plus")+" Собрать набор","combine=true;basket=[];lessonQuery='';go(0);document.querySelector('#lessonTools').scrollIntoView({block:'center'})")+'</div>'+
  (account?'<div class="bar"><small id="syncState" role="status">'+esc(syncMessage)+'</small>'+button("Обновить","refreshProfile()","plain")+'</div>':"")+
  guestLibraryHint()+myCards()+
  (db.sets.length?'<div class="grid">'+db.sets.map((set,i)=>'<section class="setRow">'+button('<b>'+esc(set.name)+'</b><small>'+group(set.keys)+'</small>',"openLesson(db.sets["+i+"].keys)","tile")+button("Поделиться","shareSet("+i+")","plain")+"</section>").join("")+'</div>':'<section>Чтобы создать набор, выбери уроки, нажми «Открыть набор», затем «Сохранить набор» и введи название.</section>')+
@@ -453,7 +592,7 @@ function library(){
 }
 const training=[
  ["layers","Карточки","Знаю или ещё учу"],
- ["repeat-2","До освоения","Два верных ответа подряд"],
+ ["repeat-2","Два подряд","Два верных ответа подряд"],
  ["headphones","Аудирование","Слушай и выбирай перевод"],
  ["clipboard-check","Тест","Узнай слово по написанию"],
  ["audio-lines","Тоны","Выбери правильный пиньинь"],
@@ -471,9 +610,9 @@ function setup(){
  const heading=single?'<small>'+title(k)+'</small><h1 lang="zh-Hans">'+chapter(k)+'</h1><p class="sub">'+translation(k)+'</p>':'<h1>'+group(selection)+'</h1><p class="sub">'+selection.map(x=>title(x)+" · "+chapter(x)).join(" / ")+'</p>';
  return '<div class="bar">'+button(icon("arrow-left")+(lessonFrom?" К наборам":" К урокам"),"go("+lessonFrom+")","plain")+'<div class="row">'+button("Изменить","combine=true;basket=[...selection];go(0)")+button(icon("bookmark")+" Сохранить набор","storeSet()","soft")+'</div></div>'+
  '<div>'+heading+'</div><section class="stack"><div class="bar"><b>Знаю '+count(a)+' из '+a.length+' · '+Math.round(count(a)*100/a.length)+'%</b><label>Первой стороной '+select("face",faces)+'</label></div>'+progress(count(a),a.length)+
- '<small>Процент — доля слов, которые ты знаешь. Повторный верный ответ за то же слово процент не увеличивает.</small>'+
- '<div class="row lesson-options"><label><input type="checkbox" '+(omitKnown?'checked':'')+' onchange="omitKnown=this.checked;render()">Пропустить знакомые</label><label><input type="checkbox" '+(mixFirst?'checked':'')+' onchange="mixFirst=this.checked">Перемешать</label></div>'+
- (pool.length?primary(icon("circle-play")+" Закрепить после урока · "+roundLabel(0,pool,wordCount(pool.length)),"launch(0)")+'<small>Карточки → сложные слова → аудирование → тест → итоги</small>':"<b>Все слова знакомы. Сними фильтр для повторения.</b>")+'</section>'+
+ '<small>Тренажёр лексики HSK. Процент — доля слов, которые ты знаешь. Повторный верный ответ за то же слово процент не увеличивает.</small>'+
+ '<div class="row lesson-options"><label><input type="checkbox" '+(omitKnown?'checked':'')+' onchange="omitKnown=this.checked;render()">Пропустить знакомые</label><label><input type="checkbox" '+(mixFirst?'checked':'')+' onchange="mixFirst=this.checked">Перемешать</label></div><small>«Пропустить знакомые» исключает слова со статусом «Знаю» из этой тренировки.</small>'+
+ (pool.length?primary(icon("circle-play")+" Закрепить после урока · "+roundLabel(0,pool,wordCount(pool.length)),"launch(0)")+'<small>Полный цикл за одно занятие · карточки → сложные слова → аудирование → тест → итоги</small>':"<b>Все слова знакомы. Сними фильтр для повторения.</b>")+'</section>'+
  (pool.length?'<div class="training">'+training.map(([symbol,label,help],index)=>button(icon(symbol)+"<b>"+label+"</b><small>"+roundLabel(index+1,pool,help)+"</small>","launch("+(index+1)+")","tile")).join("")+'</div>':"")+
  '<h2>Слова набора</h2><section>'+wordList(a)+'</section>'
 }
@@ -545,7 +684,7 @@ function updateVoices(){
  const box=document.querySelector('#voice');
  if(!box)return;
  const list=voices();
- box.replaceChildren(new Option("Huayan · нейросеть","built"),new Option("Системный · автоматически","auto"));
+ box.replaceChildren(new Option("Встроенный голос","built"),new Option("Системный · автоматически","auto"));
  for(const v of list)box.add(new Option(v.name+" · "+v.lang,v.voiceURI));
  box.value=[...box.options].some(o=>o.value===db.voice)?db.voice:"auto";
  const current=list.find(v=>v.voiceURI===box.value)||list[0];
@@ -611,7 +750,7 @@ function speaker(i,compact=false){
 function audioSettings(){
  return '<section class="stack"><h2>Произношение</h2><label>Голос <select id="voice" onchange="stopSound();db.voice=this.value;save();updateVoices()"></select></label>'+
  '<div class="row">Темп '+[.8,1,1.15].map(r=>button(r+"×","db.rate="+r+";save();render()",db.rate===r?"active":"")).join("")+'</div>'+
- '<div class="row"><b>适应 · shìyìng</b>'+speaker(ids("4.2")[0])+button("Медленно","say(ids(\'4.2\')[0],true)")+'</div><small id="voiceNote"></small></section>'
+ '<div class="row"><b>适应 · shìyìng</b>'+speaker(ids("4.2")[0])+button("Медленно","say(ids(\'4.2\')[0],true)")+'</div><details><summary>О голосе</summary><small id="voiceNote"></small></details></section>'
 }
 let strokes;
 function openWriting(a){
@@ -619,7 +758,13 @@ function openWriting(a){
  const token=++revision;
  readPack("strokes","данные письма",()=>token===revision,data=>{
   strokes=data;
-  practice={list:a,index:0,pos:0};
+  const signs=new Map();
+  for(const i of a)for(const ch of words[i][0]){
+   if(strokes[ch]&&!signs.has(ch))signs.set(ch,i)
+  }
+  if(!signs.size)return warn("Для этих слов пока нет образцов письма.");
+  const list=[...signs.keys()].sort((a,b)=>strokes[a].strokes.length-strokes[b].strokes.length);
+  practice={list,signs,index:0,done:new Set()};
   board.showModal();
   drawHanzi()
  },()=>{closeWriting();warn("Не удалось загрузить черты. Попробуй обновить страницу.")})
@@ -632,27 +777,27 @@ function closeWriting(){
  if(board.open)board.close()
 }
 board.oncancel=closeWriting;
-function changeChar(pos){
- practice.pos=pos;drawHanzi()
-}
-function advanceWord(){
+function advanceSign(){
  const p=practice;
- if(p.index+1<p.list.length){p.index++;p.pos=0;drawHanzi()}
+ if(!p.done.has(p.list[p.index]))return;
+ if(p.index+1<p.list.length){p.index++;drawHanzi()}
  else closeWriting()
 }
 function drawHanzi(demo=false){
  const token=++revision;
  writer?.cancelQuiz();
- const p=practice,i=p.list[p.index],[word,reading,translation]=words[i];
- const chars=Array.from(word),ch=chars[p.pos],data=strokes[ch];
- const next=p.pos+1<chars.length?button("Следующий знак →","changeChar("+(p.pos+1)+")","primary"):
- primary(p.index+1<p.list.length?"Следующее слово →":"Готово","advanceWord()");
+ const p=practice,ch=p.list[p.index],data=strokes[ch];
+ const [word,reading,translation]=words[p.signs.get(ch)];
  board.innerHTML='<div class="bar"><b>Письмо · '+(p.index+1)+' / '+p.list.length+'</b>'+button("Закрыть","closeWriting()","plain")+'</div>'+
- '<div class="row letters">'+chars.map((c,k)=>button(esc(c),"changeChar("+k+")",k===p.pos?"active":"")).join("")+'</div>'+
- '<small>'+esc(reading)+' · '+esc(translation)+'</small><div id="sheet"></div><div role="status" id="feedback"></div>'+
+ '<b>Напиши знак '+esc(ch)+' по чертам</b><small>'+esc(word)+' · '+esc(pinyinText(reading))+' · '+esc(translation)+'</small><div id="sheet"></div><div role="status" id="feedback"></div>'+
  '<div class="row">'+button(icon("circle-play")+" Показать","drawHanzi(true)","soft")+button("Сначала","drawHanzi()")+
  button(db.outline?"Скрыть контур":"Контур","db.outline=!db.outline;save();drawHanzi()")+'</div>'+
- '<div class="bar">'+(p.index?button("←","practice.index--;changeChar(0)"):"<span></span>")+next+'</div>';
+ '<div class="bar">'+(p.index?button("←","practice.index--;drawHanzi()"):"")+'<small id="written"></small>'+primary(p.index+1<p.list.length?"Следующий знак →":"Готово","advanceSign()")+'</div>';
+ function updateWritten(){
+  board.querySelector("#written").textContent="Написано · "+p.done.size+" / "+p.list.length;
+  board.lastElementChild.querySelector(".primary").disabled=!p.done.has(ch)
+ }
+ updateWritten();
  const sheet=document.querySelector('#sheet'),side=sheet.clientWidth;
  const feedback=document.querySelector('#feedback'),n=data.strokes.length;
  const text=t=>{if(token===revision)feedback.textContent=t};
@@ -669,7 +814,7 @@ function drawHanzi(demo=false){
   writer.quiz({
    onMistake:r=>text("Попробуй ещё раз · черта "+(r.strokeNum+1)+" из "+n),
    onCorrectStroke:r=>text("Верно · "+(r.strokeNum+1)+" из "+n),
-   onComplete:r=>text(r.totalMistakes?"Знак написан · ошибок "+r.totalMistakes:"Отлично! Все черты верны")
+   onComplete:r=>{if(token!==revision)return;p.done.add(ch);updateWritten();text(r.totalMistakes?"Знак написан · ошибок "+r.totalMistakes:"Отлично! Все черты верны")}
   })
  };
  if(demo){text("Следи за направлением черт");writer.animateCharacter({onComplete:()=>{
@@ -712,11 +857,11 @@ let lastPairs=[];function match(pairPool){lastPairs=pairPool;
  }
 }
 function wordList(a){
- return a.map(i=>{const [h,p,r]=words[i];return '<div class="word"><div><button class="entry" onclick="detail('+i+')">'+esc(h)+'</button>　'+esc(p)+'<small>'+(view===2&&!dictLevel?'<span class="hskTag">HSK '+words[i][3]+'</span>':"")+esc(r)+((view===3||view===7)?wrongAnswer(i):"")+(db.errors[i]?" · Ошибок за всё время — "+db.errors[i]:"")+'</small></div>'+button("Писать","openWriting(["+i+"])","plain")+speaker(i,true)+button(db.stars[i]?"★":"☆","star("+i+")","plain")+'</div>'}).join("")
+ return a.map(i=>{const [h,p,r]=words[i];return '<div class="word"><div><button class="entry" onclick="detail('+i+')">'+esc(h)+'</button>　'+esc(pinyinText(p))+'<small>'+(view===2&&!dictLevel?'<span class="hskTag">HSK '+words[i][3]+'</span>':"")+esc(r)+((view===3||view===7)?wrongAnswer(i):"")+(db.errors[i]?" · Ошибок за всё время — "+db.errors[i]:"")+'</small></div>'+button("Писать","openWriting(["+i+"])","plain")+speaker(i,true)+button(db.stars[i]?"★":"☆","star("+i+")","plain")+'</div>'}).join("")
 }
 const errorWords=()=>Object.keys(db.errors).map(Number).sort((a,b)=>db.errors[b]-db.errors[a]);
 const norm=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-let dictLevel=0;
+let dictLevel=0,dictStatus=0;
 function dictionaryFilters(){
  return '<div id="dictLevels" role="group" aria-label="Уровень HSK">'+[0,1,2,3,4,5].map(n=>
   '<button aria-pressed="'+(dictLevel===n)+'" class="'+(dictLevel===n?"primary":"")+'" onclick="filterLevel('+n+')">'+(n?"HSK "+n:"Все")+'</button>'
@@ -737,9 +882,10 @@ function emptyDictionary(){
  const title=noStars?"Пока нет избранных слов":starOnly?"В избранном ничего не найдено":"Ничего не найдено";
  const hint=noStars?"Отмечай слова звёздочкой, и они появятся здесь.":"Попробуй другой иероглиф, перевод или пиньинь.";
  return '<div class="center"><p role="status"><strong>'+title+'</strong><br>'+hint+'</p>'+
- button(noStars?"Показать все слова":"Очистить поиск","resetDictionary("+noStars+")","soft")+'</div>'
+ button(noStars?"Показать все слова":query?"Очистить поиск":"Сбросить фильтры","resetDictionary("+(noStars||!query)+")","soft")+'</div>'
 }
 function resetDictionary(showAll){
+ if(!query||showAll)dictStatus=0;
  if(showAll){
   starOnly=false;
   document.querySelector("#query + label input").checked=false;
@@ -751,9 +897,12 @@ function resetDictionary(showAll){
  if(!showAll)field.focus()
 }
 function search(){
- const term=norm(query.trim());
- const a=words.map((_,i)=>i).filter(i=>(!dictLevel||words[i][3]===dictLevel)&&(!starOnly||db.stars[i])&&(!term||norm(words[i].slice(0,3).join(" ")).includes(term)));
- document.querySelector("#results").innerHTML='<div class="bar"><span role="status">Найдено · '+a.length+'</span>'+(a.length?button("Карточки","start(1,filtered,\'Словарь\')","soft"):"")+'</div>'+(a.length?wordList(a.slice(0,limit)):emptyDictionary())+(a.length>limit?button("Показать ещё","limit+=60;search()"):"");filtered=a
+ document.querySelector("#dictStatus").selectedIndex=dictStatus;
+ const term=norm(pinyinText(query.trim())),items=notebook().items;
+ const status=i=>!dictStatus||(dictStatus===1?db.known[i]:!db.known[i]&&(db.errors[i]||items[i]));
+ const greeting=["你好","nihao"].includes(term.replaceAll(" ",""));
+ const a=words.map((_,i)=>i).filter(i=>status(i)&&(!dictLevel||words[i][3]===dictLevel)&&(!starOnly||db.stars[i])&&(!term||(greeting?["你","好"].includes(words[i][0]):norm(pinyinText(words[i].slice(0,3).join(" "))).includes(term))));
+ document.querySelector("#results").innerHTML=(greeting?'<p><b>你好 · nǐ hǎo · Привет!</b><br>В словаре это два отдельных слова. Ниже — части фразы с учётом фильтров.</p>':"")+'<div class="bar"><span role="status">Найдено · '+a.length+'</span>'+(a.length?button("Карточки","start(1,filtered,\'Словарь\')","soft"):"")+'</div>'+(a.length?wordList(a.slice(0,limit)):emptyDictionary())+(a.length>limit?button("Показать ещё","limit+=60;search()"):"");filtered=a
 }
 let filtered=[],limit=60;
 function select(prop,values){return '<select onchange="db.'+prop+'=this.selectedIndex;save()">'+values.map((x,i)=>'<option '+(i===db[prop]?"selected":"")+'>'+x+'</option>').join("")+'</select>'}
@@ -795,7 +944,7 @@ function leaveStudy(){
   omitKnown=roundOrigin?.omitKnown??false;
   mixFirst=roundOrigin?.mixFirst??false
  }else if(target===2&&roundOrigin){
-  dictLevel=roundOrigin.dictLevel;query=roundOrigin.query;starOnly=roundOrigin.starOnly;limit=roundOrigin.limit
+  dictLevel=roundOrigin.dictLevel;query="";starOnly=roundOrigin.starOnly;limit=roundOrigin.limit
  }else if(target===3&&roundOrigin)errorHistory=roundOrigin.errorHistory;
  go(target)
 }
@@ -896,8 +1045,8 @@ const starterExamples={
  "没关系":"没关系。 · Ничего страшного."
 };
 function study(){
- const s=db.session,i=s.queue[s.pos],[h,p,r]=words[i].map(esc),quiz=s.phase>=3;
- const front=listen(s)?"Что ты слышишь?":quiz?h:[h,r,h,"",p][s.face];
+ const s=db.session,i=s.queue[s.pos],[h,p,r]=words[i].map((v,j)=>esc(j===1?pinyinText(v):v)),quiz=s.phase>=3;
+ const front=listen(s)?(quiz?"Что значит услышанное слово?":"Вспомни слово на слух"):quiz?h:[h,r,h,"",p][s.face];
  const tools=speaker(i)+
   (listen(s)?'<button data-sound="'+i+'" data-slow onclick="say('+i+',true)">Медленно</button>' :"")+
   (!quiz || s.answer!==null?button("Письмо","openWriting(["+i+"])"):"")+
@@ -905,16 +1054,17 @@ function study(){
  (quiz&&undo?button("↶ Отменить","backOne()","soft"):"");
  let html='<div class="bar">'+button("← Выйти","leaveStudy()","plain")+'<b>'+modes[s.phase]+(s.phase===2?" · Раунд "+s.round:"")+'</b><small>'+(s.pos+1)+' / '+s.queue.length+'</small></div>'+progress(s.pos,s.queue.length)+'<div class="bar"><small>'+esc(s.name)+'</small>'+(!quiz?button("Перемешать","mix()","plain"):"")+'</div>';
  html+=stage(s);
+ if(!listen(s))html+='<b class="center">'+(s.phase===5?"Выбери пиньинь с правильными тонами":quiz?"Выбери перевод слова":faces[s.face]+" · Вспомни ответ и переверни карточку")+"</b>";
+ if(s.phase===5)html+='<small>ā — ровный, á — восходящий, ǎ — нисходяще-восходящий, à — нисходящий. Нейтральный тон произносится коротко и легко, без значка над гласной.</small>';
  if(s.phase===2)html+='<small>Вспомни дважды подряд · '+(s.hits[i]||0)+' из 2</small>';
  if(!quiz){
-  const example=examples[h]||starterExamples[h];
-  const back='<span class="han">'+h+'</span><span class="pinyin">'+tones(i)+'</span>'+(s.face===2?"":r)+(db.examples&&example?'<small class="example">Пример · '+esc(example)+'</small>':"");
+  const back='<span class="han">'+h+'</span><span class="pinyin">'+tones(i)+'</span>'+(s.face===2?"":r)+(db.examples?exampleHTML(i):"");
   html+='<button id="flash" class="card '+(s.reveal?"flip":"")+'" onclick="reveal()">'+(s.reveal?back:'<span class="'+(front===h?"han":"")+'">'+front+'</span><small>'+(s.hint?p:"Нажми, чтобы перевернуть")+'</small>')+'</button><div class="row tools">'+tools+(s.reveal||s.face===4?"":button(s.hint?"Скрыть":"Пиньинь","hint()","plain"))+'</div><div class="answers">'+button("← Ещё учу","swipeAnswer(false)","bad")+primary("Знаю →","swipeAnswer(true)")+'</div>'+
    (undo?button("↶ Вернуть карточку","backOne()","undo"):"")+
    '<small class="keyHelp">Пробел — перевернуть　 ← Ещё учу　 → Знаю</small>'
  }else{
-  html+='<section class="center stack"><b class="'+(listen(s)?"audioTitle":"han")+'">'+front+'</b><div class="row tools">'+tools+'</div></section><div class="answers">'+s.choices.map((x,j)=>'<button '+(s.answer===null?'onclick="pick('+j+')"':'disabled class="'+(j===s.solution?"active":j===s.answer?"bad":"")+'"')+'>'+esc(x)+'</button>').join("")+'</div>';
-  if(s.answer!==null)html+='<section class="stack"><b>'+(s.answer===s.solution?"Верно":"Правильный ответ")+' · '+h+' '+tones(i)+'</b>'+r+primary("Дальше →","grade()")+'</section>'
+  html+='<section class="center stack"><b class="'+(listen(s)?"audioTitle":"han")+'">'+front+'</b><div class="row tools">'+tools+'</div></section><div class="answers">'+s.choices.map((x,j)=>'<button '+(s.answer===null?'onclick="pick('+j+')"':'disabled class="'+(j===s.solution?"active":j===s.answer?"bad":"")+'"')+'>'+esc(s.phase===5?pinyinText(x):x)+'</button>').join("")+'</div>';
+  if(s.answer!==null)html+='<section class="stack"><b>'+(s.answer===s.solution?"Верно":"Правильный ответ")+' · '+h+' '+tones(i)+'</b>'+r+(s.answer!==s.solution?exampleHTML(i):"")+primary("Дальше →","grade()")+'</section>'
  }
  if(hasProgress(s))html+=button("Начать заново","swap.showModal()","plain restart");
  return html
@@ -936,7 +1086,7 @@ function stage(s){
  return '<div class="stage">'+["Карточки","Сложные","На слух","Тест","Итоги"].map((label,j)=>j+1===s.phase?"<b>"+label+"</b>":label).join(" · ")+"</div>"
 }
 function tones(i){
- const p=words[i][1].normalize('NFC');
+ const p=pinyinText(words[i][1]);
  if(!db.toneColor)return esc(p);
  return p.split("").map(c=>{
   const row=toneRows.find(r=>r.indexOf(c)>0);
@@ -1020,7 +1170,7 @@ function attachSwipe(card){
 }
 function swipeAnswer(ok,dx=0){
  const card=document.querySelector("#flash");
- if(!card||db.session?.phase>=3||view!==6)return;
+ if(!card||!db.session?.reveal||db.session.phase>=3||view!==6)return;
  if(quietMotion.matches||!card.animate)return grade(ok);
  const dir=ok?1:-1;
  card.classList.remove("flip");
@@ -1076,7 +1226,7 @@ function scoreAnswer(s,ok){
 }
 function grade(ok){
  const s=db.session;
- if(s.phase>=3&&s.answer===null)return;
+ if(s.phase>=3?s.answer===null:!s.reveal)return;
  // Quiz answers are scored only by pick(), even for restored sessions.
  if(s.phase<3){
   undo=JSON.stringify(db);
@@ -1101,10 +1251,12 @@ function result(){
  '<div class="bar"><b>Без ошибок · '+firstPass+' из '+s.all.length+'</b><span>'+Math.floor(t/60)+' мин '+t%60+' с</span></div>'+
  progress(firstPass,s.all.length)+'<small>Верных ответов за все раунды · '+s.correct+' из '+s.answers+'</small>'+
  (s.review.length?primary("Повторить сложные · "+s.review.length,"start(2,db.result.review,'Сложные слова')"):'<b>Все слова пройдены</b>')+
- '<div class="row">'+button("Ещё раз","start(db.result.mode,db.result.all,db.result.name)")+button("К урокам","go(0)")+(undo?button("Отменить последний ответ","backOne()","plain"):"")+'</div></section>'+
+ '<div class="row">'+button("Ещё раз","start(db.result.mode,db.result.all,db.result.name)")+nextActions(s)+button("К урокам","go(0)")+(undo?button("Отменить последний ответ","backOne()","plain"):"")+'</div></section>'+
  (s.bad.length?'<h2>Где были ошибки</h2><section>'+wordList(s.bad)+'</section>':"")
 }
 function go(v){
+ if(v!==2){query="";dictStatus=0;limit=60}
+ if(v!==0)lessonQuery="";
  if(v===3&&view!==6)errorHistory=false;
  ++revision;
  if(view===6&&db.session?.since){
@@ -1151,8 +1303,8 @@ function profilePage(){
  const nick=p.nick||account?.displayName||(account?"Ученик":"Гость");
  const photo=account?.photo&&!p.avatar?account.photo:"";
  const face=photo?'<img alt="" referrerpolicy="no-referrer" src="'+esc(photo).replaceAll('"',"&quot;")+'" onerror="this.replaceWith(document.createTextNode(\'玉\'))">':esc(p.avatar||"玉");
- const byLevel=[1,2,3,4,5].map(n=>[...new Set(allLessons.filter(k=>k.startsWith(n+".")).flatMap(ids))]);
- const known=Object.keys(db.known).filter(i=>db.known[i]).length;
+ const byLevel=levelWords;
+ const known=byLevel.reduce((sum,a)=>sum+count(a),0);
  let streak=0,off=today?0:1;
  while(days[localDay(off+streak)]?.[0])streak++;
  const rows=Object.values(days),answers=rows.reduce((a,r)=>a+r[1],0),correct=rows.reduce((a,r)=>a+r[2],0);
@@ -1175,7 +1327,7 @@ function profilePage(){
  <section class="stack"><div class="bar"><h2>Сегодня</h2><b>${today} / ${target} ответов</b></div>${progress(Math.min(today,target),target)}
  <div class="bar"><b>${today>=target?"Цель достигнута":"Осталось ответить · "+(target-today)}</b>${button(db.session?"Продолжить":"Выбрать урок",db.session?"go(6)":"go(0)","soft")}</div>
  <h2>Дней подряд · ${streak}</h2><small>Карточки и задания с выбором ответа. История ведётся с первого ответа после обновления.</small></section>
- <section class="stack"><h2>Слова по уровням</h2>${byLevel.map((a,i)=>'<button class="levelLine" onclick="go(0);changeLevel('+(i+1)+')"><b>HSK '+(i+1)+'</b>'+progress(count(a),a.length)+'<small>'+count(a)+' / '+a.length+' →</small></button>').join("")}</section>
+ <section class="stack"><h2>Слова по уровням</h2><small>У каждого слова один уровень в словаре. В уроках разных уровней слова могут повторяться.</small>${byLevel.map((a,i)=>'<button class="levelLine" onclick="go(0);changeLevel('+(i+1)+')"><b>HSK '+(i+1)+'</b>'+progress(count(a),a.length)+'<small>'+count(a)+' / '+a.length+' →</small></button>').join("")}</section>
  <section class="stack"><h2>Активность за 6 недель</h2><div class="calendar">${Array.from({length:7},(_,i)=>'<small class="center">'+new Date(localDay(41-i)+"T12:00:00").toLocaleDateString("ru",{weekday:"short"})+'</small>').join("")}${activity}</div><small id="dayInfo" role="status">Выбери день, чтобы увидеть число ответов.</small></section></div>
  ${analyticsPanel()}<section class="stack"><h2>Достижения</h2><div class="row">${badges.map(([yes,ch,t])=>'<span class="award '+(yes?'earned':'')+'">'+ch+' · '+t+(yes?' ✓':'')+'</span>').join("")}</div>
  <small>${account?"Никнейм, выбор аватара, цель и календарь синхронизируются. Чтобы увидеть изменения с другого устройства, нажми «Обновить».":"Войди через настройки, чтобы сохранять профиль в облаке."}</small></section>`
@@ -1194,7 +1346,7 @@ function appearancePanel(){
  </div></section>`
 }
 function settings(){
- return '<div class="bar"><h1>Настройки</h1>'+button("← Профиль","go(8)","plain")+'</div>'+appearancePanel()+accountUI()+toolsPanel()+'<section class="stack"><h2>Карточки</h2><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры там, где они есть</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цель HSK</h2><label>Уровень <select onchange="db.goal=Number(this.value);save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><small>JadeHSK by earlyhan</small><details><summary>О проекте и лицензии</summary><div id="credits"></div></details>'
+ return '<div class="bar"><h1>Настройки</h1>'+button("← Профиль","go(8)","plain")+'</div>'+appearancePanel()+accountUI()+'<section class="stack"><h2>Карточки</h2><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры на обороте</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цели</h2>'+dailySelect("setDaily(this.value)")+'<label>Уровень <select onchange="db.goal=Number(this.value);level=db.goal||1;save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><details class="advanced"><summary>Дополнительно</summary>'+toolsPanel()+'<details><summary>О проекте и лицензии</summary><div id="credits"></div></details></details>'
 }
 // Animate only screen changes. A sync or an answer can redraw the same screen.
 let pageMotion;
@@ -1251,7 +1403,7 @@ function startHomeMotion(enter){
  if(view!==0||quietMotion.matches)return;
  panHome();
 
- if(enter)main.querySelector(".inkArt").classList.add("arrive");
+ if(enter)main.querySelector(".inkArt")?.classList.add("arrive");
  if(!window.IntersectionObserver)return;
  homeObserver=new IntersectionObserver((entries,observer)=>{
   let i=0;
@@ -1272,14 +1424,14 @@ function render(){
  const previous=document.body.dataset.page;
  homeObserver?.disconnect();
  const fromLine=nav.querySelector(".routeLine")?.getBoundingClientRect();
- document.body.dataset.page=view;
+ document.body.dataset.page=view;rememberPage();
  touchClock();
  document.body.classList.toggle("inStudy",view===6);
  document.body.dataset.skin="4";applyTheme();
  nav.style.display=view===6?"none":"flex";main.className=view===6?"study":"";
  nav.innerHTML='<strong><span>玉</span> JadeHSK</strong>'+names.map((n,i)=>button(icon(navIcons[i])+n,"starOnly=false;go("+(i===4?8:i)+")",view===i||i===4&&view===8||i===0&&view===5?"active":"")).join("");
 
- main.innerHTML=[inkHome,library,()=>'<h1>Словарь</h1>'+dictionaryFilters()+'<input id="query" placeholder="Иероглиф, перевод или пиньинь" oninput="query=this.value;limit=60;search()"><label class="lesson-options"><input type="checkbox" '+(starOnly?"checked":"")+' onchange="starOnly=this.checked;limit=60;search()">Только избранное</label><section id="results"></section>',
+ main.innerHTML=[inkHome,library,()=>'<h1>Словарь</h1>'+dictionaryFilters()+'<input id="query" placeholder="Иероглиф, перевод или пиньинь" oninput="query=this.value;limit=60;search()"><label class="lesson-options"><input type="checkbox" '+(starOnly?"checked":"")+' onchange="starOnly=this.checked;limit=60;search()">Только избранное</label><label>Статус <select id="dictStatus" onchange="dictStatus=this.selectedIndex;limit=60;search()"><option>Все слова</option><option>Знаю</option><option>Учу</option></select></label><section id="results"></section>',
  errorsPage,settings,setup,study,result,profilePage][view]();
  animateRoute(previous,fromLine);
  if(view!==0)startHomeMotion(false);
@@ -1301,7 +1453,8 @@ function render(){
   const s=db.session;
   if(listen(s)&&!s.reveal&&s.answer===null&&lastSound!==s.queue[s.pos])say(s.queue[s.pos]);
   const card=document.querySelector("#flash");
-  if(card)attachSwipe(card)
+  if(card&&s.reveal)attachSwipe(card);
+  else if(card)main.querySelectorAll(".answers button").forEach(b=>b.disabled=true)
  }
 }
 document.onkeydown=e=>{
@@ -1318,6 +1471,8 @@ document.onkeydown=e=>{
   if(["arrowleft","arrowright"].includes(k)){e.preventDefault();swipeAnswer(k==="arrowright")}
  }
 };
+view=authReturn?0:restorePage();
+if(view===6)db.session.since=Date.now();
 render();
 document.getElementById("boot").remove();
 if(navigator.onLine&&cloudConfig.url&&cloudConfig.publishableKey)connectCloud();else cloudConfig.url="";

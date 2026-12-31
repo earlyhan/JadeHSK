@@ -91,3 +91,20 @@ body[data-skin="4"] .inkCopy{max-width:54%;text-shadow:none}
 @media(max-width:650px) and (prefers-reduced-motion:no-preference){
  body[data-skin="4"] .inkArt{background-position:center,right calc(100% + var(--pan,0px))}
 }
+
+/* Словарь, занятия и прогресс */
+body[data-skin="4"]{--muted:#415540;--track:#e6eadc}
+body[data-skin="4"].dark{--muted:#d0dfcb;--track:#455c51}
+body[data-skin="4"] :is(.lessonFoot,section) progress{background:var(--track)}
+body[data-skin="4"] :is(.lessonFoot,section) progress::-webkit-progress-bar{background:var(--track)}
+body[data-skin="4"].dark :is(.lessonFoot,section) progress::-webkit-progress-value{background:#a5d6a4}
+body[data-skin="4"].dark :is(.lessonFoot,section) progress::-moz-progress-bar{background:#a5d6a4}
+#studio .pinyin{display:block;white-space:nowrap;max-width:100%;overflow-x:auto;font-size:1.15rem}
+.example{display:block;line-height:1.55;overflow-wrap:anywhere}
+.example [lang]{font-size:1.12rem;color:var(--ink)}
+.training button.tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;overflow-wrap:anywhere}
+.training button.tile svg{position:static;flex:none}
+.reviewRow small,.reviewRow summary,#levelTotals,.advanced summary{font-size:14px;line-height:1.5}
+.advanced>summary{cursor:pointer;font-weight:700;padding:14px 0}
+#lessonTools{scroll-margin-top:100px}
+@media(min-width:801px){.study #flash{min-height:240px;flex:0 0 auto}}

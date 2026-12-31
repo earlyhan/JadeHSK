@@ -51,7 +51,7 @@ function welcome(){
    fields.course.focus()
    return
   }
-  level=Number(fields.course.value)
+  db.goal=level=Number(fields.course.value)
   pop.close()
   editProfile(form)
   go(0)
