@@ -283,7 +283,7 @@ async function activate(user){
   if(needsLibraryUpload)account.dirty=true;
   account.saved=JSON.stringify(snapshot);
   syncStatus(conflict?"Объединяем изменения":version?"Прогресс загружен":"Новый аккаунт · можно перенести гостевой прогресс");
-  undo=null;selection=[];query="";starOnly=false;roundOrigin=null;level=null;go(!cached||authReturn?8:restorePage());
+  undo=null;selection=[];query="";starOnly=false;roundOrigin=null;level=null;go(!cached||authReturn?8:restorePage(),true);
   if(authReturn&&!version&&!cached)welcome()
  }catch{warn("Не удалось открыть аккаунт. Гостевые данные сохранены.")}
 }
@@ -421,9 +421,9 @@ function exampleHTML(i){
  moreExamples[h]||[`“${h}”是什么意思？`,`“${pinyinText(p)}” shì shénme yìsi?`,`Что значит «${h}»?`];
  return `<small class="example"><span lang="zh-Hans">${esc(zh)}</span><br>${esc(py)}<br>${esc(ru)}</small>`
 }
-function dailySelect(action=""){
+function dailySelect(action="",id="dailyTarget"){
  const target=profileData().target||10;
- return `<label>Ответов в день <select id="dailyTarget" onchange="${action}">${[5,10,15,20,30,50].map(n=>'<option '+(n===target?'selected':'')+'>'+n+'</option>').join("")}</select></label>`
+ return `<label>Ответов в день <select id="${id}" onchange="${action}">${[5,10,15,20,30,50].map(n=>'<option '+(n===target?'selected':'')+'>'+n+'</option>').join("")}</select></label>`
 }
 function setDaily(n){
  const p=localActivity();p.target=Number(n);p.edited=Date.now();storeProfile(p);save()
@@ -432,15 +432,29 @@ function startLevel(){
  const first=allLessons.find(k=>k.startsWith(level+"."));
  openLesson([first])
 }
-function firstSteps(){
- return `<section class="stack"><h1>С чего начать?</h1>
- <p>HSK — экзамен по китайскому языку. В JadeHSK ты тренируешь слова для уровней от 1 до 5. Выбери цель, её можно изменить в настройках.</p>
- <div class="row"><label>Моя цель <select id="firstLevel" onchange="changeLevel(Number(this.value))">
- ${["С нуля · HSK 1","Знаю базу · HSK 2","HSK 3","HSK 4","HSK 5"].map((t,j)=>`<option value="${j+1}" ${level===j+1?"selected":""}>${t}</option>`).join("")}</select></label>${dailySelect("setDaily(this.value)")}</div>
- ${primary("Начать →","db.goal=level;startLevel()")}</section>`
+function firstSteps(replay=false){
+ const chosen=replay?db.goal||level||1:level;
+ const options=["С нуля · HSK 1","Знаю базу · HSK 2","HSK 3","HSK 4","HSK 5"];
+ const content=`<p>HSK — экзамен по китайскому языку. JadeHSK помогает тренировать слова к экзамену. Если начинаешь с нуля, выбери HSK 1.</p>
+ <div class="row"><label>Цель HSK <select id="${replay?"restartLevel":"firstLevel"}" ${replay?"":'onchange="changeLevel(Number(this.value))"'}>
+ ${options.map((t,j)=>`<option value="${j+1}" ${chosen===j+1?"selected":""}>${t}</option>`).join("")}</select></label>
+ ${replay?dailySelect("","restartDaily"):dailySelect("setDaily(this.value)")}</div>
+ ${replay?"<small>Откроется первый урок выбранного уровня. Твой прогресс сохранится.</small>":""}
+ ${primary("Начать →",replay?"applyStart()":"db.goal=level;startLevel()")}`;
+ return replay?content:`<section class="stack"><h1>С чего начать?</h1>${content}</section>`
+}
+function showStart(){
+ popup("С чего начать?",firstSteps(true))
+}
+function applyStart(){
+ db.goal=level=Number(studio.querySelector("#restartLevel").value);
+ const target=Number(studio.querySelector("#restartDaily").value);
+ if(target!==(profileData().target||10))setDaily(target);
+ studio.close();
+ startLevel()
 }
 function rememberPage(){
- const state={view,level,selection,lessonFrom};
+ const state={view,level,selection,lessonFrom,errorHistory};
  try{sessionStorage.setItem(profileStorage()+".page",JSON.stringify(state))}catch{}
 }
 function restorePage(){
@@ -451,6 +465,7 @@ function restorePage(){
   if(page.selection?.length&&page.selection.every(k=>allLessons.includes(k))){
    selection=page.selection;lessonFrom=page.lessonFrom===1?1:0
   }
+  if(page.view===3)errorHistory=page.errorHistory===true;
   if(page.view===5&&selection.length)return 5;
   // Do not resume a guest round while a signed-in profile is loading.
   if(account||!localStorage.getItem("jadehsk-auth")){
@@ -1248,16 +1263,16 @@ function result(){
  const s=db.result,t=Math.max(0,Math.floor(s.elapsed/1000));
  const firstPass=s.all.length-s.bad.length;
  return stage(s)+'<h1 class="complete">Занятие завершено</h1><section class="stack"><h2>'+esc(s.name)+'</h2>'+
- '<div class="bar"><b>Без ошибок · '+firstPass+' из '+s.all.length+'</b><span>'+Math.floor(t/60)+' мин '+t%60+' с</span></div>'+
+ '<div class="bar"><b>'+(s.bad.length?"":"Без ошибок · ")+firstPass+' из '+s.all.length+'</b><span>'+Math.floor(t/60)+' мин '+t%60+' с</span></div>'+
  progress(firstPass,s.all.length)+'<small>Верных ответов за все раунды · '+s.correct+' из '+s.answers+'</small>'+
  (s.review.length?primary("Повторить сложные · "+s.review.length,"start(2,db.result.review,'Сложные слова')"):'<b>Все слова пройдены</b>')+
  '<div class="row">'+button("Ещё раз","start(db.result.mode,db.result.all,db.result.name)")+nextActions(s)+button("К урокам","go(0)")+(undo?button("Отменить последний ответ","backOne()","plain"):"")+'</div></section>'+
  (s.bad.length?'<h2>Где были ошибки</h2><section>'+wordList(s.bad)+'</section>':"")
 }
-function go(v){
+function go(v,restoring=false){
  if(v!==2){query="";dictStatus=0;limit=60}
  if(v!==0)lessonQuery="";
- if(v===3&&view!==6)errorHistory=false;
+ if(v===3&&view!==6&&!restoring)errorHistory=false;
  ++revision;
  if(view===6&&db.session?.since){
   db.session.elapsed=(db.session.elapsed||0)+Date.now()-db.session.since;
@@ -1327,7 +1342,7 @@ function profilePage(){
  <section class="stack"><div class="bar"><h2>Сегодня</h2><b>${today} / ${target} ответов</b></div>${progress(Math.min(today,target),target)}
  <div class="bar"><b>${today>=target?"Цель достигнута":"Осталось ответить · "+(target-today)}</b>${button(db.session?"Продолжить":"Выбрать урок",db.session?"go(6)":"go(0)","soft")}</div>
  <h2>Дней подряд · ${streak}</h2><small>Карточки и задания с выбором ответа. История ведётся с первого ответа после обновления.</small></section>
- <section class="stack"><h2>Слова по уровням</h2><small>У каждого слова один уровень в словаре. В уроках разных уровней слова могут повторяться.</small>${byLevel.map((a,i)=>'<button class="levelLine" onclick="go(0);changeLevel('+(i+1)+')"><b>HSK '+(i+1)+'</b>'+progress(count(a),a.length)+'<small>'+count(a)+' / '+a.length+' →</small></button>').join("")}</section>
+ <section class="stack"><h2>Слова по уровням</h2>${button("С чего начать?","showStart()","soft")}<small>У каждого слова один уровень в словаре. В уроках разных уровней слова могут повторяться.</small>${byLevel.map((a,i)=>'<button class="levelLine" onclick="go(0);changeLevel('+(i+1)+')"><b>HSK '+(i+1)+'</b>'+progress(count(a),a.length)+'<small>'+count(a)+' / '+a.length+' →</small></button>').join("")}</section>
  <section class="stack"><h2>Активность за 6 недель</h2><div class="calendar">${Array.from({length:7},(_,i)=>'<small class="center">'+new Date(localDay(41-i)+"T12:00:00").toLocaleDateString("ru",{weekday:"short"})+'</small>').join("")}${activity}</div><small id="dayInfo" role="status">Выбери день, чтобы увидеть число ответов.</small></section></div>
  ${analyticsPanel()}<section class="stack"><h2>Достижения</h2><div class="row">${badges.map(([yes,ch,t])=>'<span class="award '+(yes?'earned':'')+'">'+ch+' · '+t+(yes?' ✓':'')+'</span>').join("")}</div>
  <small>${account?"Никнейм, выбор аватара, цель и календарь синхронизируются. Чтобы увидеть изменения с другого устройства, нажми «Обновить».":"Войди через настройки, чтобы сохранять профиль в облаке."}</small></section>`
@@ -1346,7 +1361,7 @@ function appearancePanel(){
  </div></section>`
 }
 function settings(){
- return '<div class="bar"><h1>Настройки</h1>'+button("← Профиль","go(8)","plain")+'</div>'+appearancePanel()+accountUI()+'<section class="stack"><h2>Карточки</h2><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры на обороте</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цели</h2>'+dailySelect("setDaily(this.value)")+'<label>Уровень <select onchange="db.goal=Number(this.value);level=db.goal||1;save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><details class="advanced"><summary>Дополнительно</summary>'+toolsPanel()+'<details><summary>О проекте и лицензии</summary><div id="credits"></div></details></details>'
+ return '<div class="bar"><h1>Настройки</h1>'+button("← Профиль","go(8)","plain")+'</div>'+button("Показать старт заново","showStart()","soft")+appearancePanel()+accountUI()+'<section class="stack"><h2>Карточки</h2><label>Сначала показывать '+select("face",faces)+'</label><label><input type="checkbox" '+(db.examples?"checked":"")+' onchange="db.examples=this.checked;save()">Примеры на обороте</label><label><input type="checkbox" '+(db.toneColor?'checked':'')+' onchange="db.toneColor=this.checked;save()">Цветные тоны после ответа</label></section>'+audioSettings()+'<section class="stack"><h2>Цели</h2>'+dailySelect("setDaily(this.value)")+'<label>Уровень <select onchange="db.goal=Number(this.value);level=db.goal||1;save();render()">'+["Без цели",1,2,3,4,5].map((x,i)=>'<option value="'+i+'" '+(db.goal===i?"selected":"")+'>'+x+'</option>').join("")+'</select></label><label>Дата экзамена <input type="date" value="'+(db.date||"")+'" onchange="db.date=this.value;save();render()"></label></section><details class="advanced"><summary>Дополнительно</summary>'+toolsPanel()+'<details><summary>О проекте и лицензии</summary><div id="credits"></div></details></details>'
 }
 // Animate only screen changes. A sync or an answer can redraw the same screen.
 let pageMotion;
